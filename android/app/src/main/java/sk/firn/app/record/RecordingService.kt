@@ -37,7 +37,7 @@ import sk.firn.app.ui.meters
 
 enum class Signal { WAITING, OK, LOST, DISABLED }
 
-data class Live(val startedAt: Long, val signal: Signal, val summary: Summary, val simulated: Boolean)
+data class Live(val startedAt: Long, val signal: Signal, val summary: Summary, val simulated: Boolean, val track: List<GpsPoint>)
 
 /**
  * Záznam jazdy na popredí. Každý bod sa hneď zapíše do databázy, takže pád stratí najviac posledný.
@@ -47,6 +47,7 @@ class RecordingService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val points = Channel<GpsPoint>(Channel.UNLIMITED)
     private val analyzer = TrackAnalyzer()
+    private val accepted = mutableListOf<GpsPoint>()
     private var source: Source? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var startedAt = 0L
@@ -107,7 +108,7 @@ class RecordingService : Service() {
         val rideId = dao.addRide(Ride(startedAt = startedAt, simulated = simulated))
         for (p in points) {
             dao.addPoint(PointRow(0, rideId, p.timeMs, p.lat, p.lon, p.altitude, p.accuracy, p.speed))
-            analyzer.add(p)
+            if (analyzer.add(p)) accepted += p
         }
         // Kanál je zatvorený a prázdny, všetko je zapísané.
         dao.finish(rideId, System.currentTimeMillis())
@@ -134,7 +135,9 @@ class RecordingService : Service() {
     }
 
     private fun publish(simulated: Boolean) {
-        val next = Live(startedAt, signal(), analyzer.summary(), simulated)
+        val shown = state.value?.track
+        val track = if (shown != null && shown.size == accepted.size) shown else accepted.toList()
+        val next = Live(startedAt, signal(), analyzer.summary(), simulated, track)
         val before = state.value?.signal
         if (before != next.signal) Log.i(TAG, "Signál: $before -> ${next.signal}")
         state.value = next

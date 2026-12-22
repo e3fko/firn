@@ -82,7 +82,7 @@ class TrackAnalyzer {
     private var low: Mark? = null
     private var high: Mark? = null
     private val speeds = ArrayDeque<Double>()
-    private var segmentSpeed = 0.0
+    private val medians = ArrayDeque<Pair<Long, Double>>() // rýchlosti od začiatku otvoreného úseku
 
     /** Vráti, či bol bod použitý. */
     fun add(p: GpsPoint): Boolean {
@@ -135,7 +135,7 @@ class TrackAnalyzer {
         low = null
         high = null
         speeds.clear()
-        segmentSpeed = 0.0
+        medians.clear()
     }
 
     private fun move(p: GpsPoint) {
@@ -162,7 +162,7 @@ class TrackAnalyzer {
         if (speeds.size == 3) {
             val median = speeds.sorted()[1]
             maxSpeed = max(maxSpeed, median)
-            segmentSpeed = max(segmentSpeed, median)
+            medians.addLast(p.timeMs to median)
         }
     }
 
@@ -218,7 +218,9 @@ class TrackAnalyzer {
         openSegment()?.let(done::add)
         if (next == 1) high = now else low = now
         direction = next
-        segmentSpeed = speeds.lastOrNull() ?: 0.0
+        // Obrat spoznáme až po [TURN_M] metroch; rýchlosti od vrcholu už patria novému úseku.
+        val from = (if (next == 1) low else high)?.timeMs ?: now.timeMs
+        while (medians.isNotEmpty() && medians.first().first < from) medians.removeFirst()
     }
 
     private fun openSegment(): Segment? {
@@ -226,9 +228,10 @@ class TrackAnalyzer {
         val to = (if (direction == -1) low else high) ?: return null
         if (direction == 0 || to.timeMs <= from.timeMs) return null
         val length = to.distance - from.distance
+        val top = medians.filter { it.first in from.timeMs..to.timeMs }.maxOfOrNull { it.second } ?: 0.0
         val average = length / ((to.timeMs - from.timeMs) / 1000.0)
         val kind = if (direction == -1) Kind.RUN else if (average >= LIFT_MIN_SPEED) Kind.LIFT else Kind.CLIMB
-        return Segment(kind, from.timeMs, to.timeMs, length, abs(to.altitude - from.altitude), segmentSpeed)
+        return Segment(kind, from.timeMs, to.timeMs, length, abs(to.altitude - from.altitude), top)
     }
 
     private val GpsPoint.standing: Boolean get() = speed != null && speed < STANDING_SPEED

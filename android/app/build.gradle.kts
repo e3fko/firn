@@ -15,8 +15,8 @@ android {
         applicationId = "sk.firn.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
     buildTypes {
         release { isMinifyEnabled = false }
@@ -29,6 +29,8 @@ android {
         compose = true
         buildConfig = true
     }
+    // Trate a lanovky má web aj Android z jedného miesta.
+    sourceSets["main"].assets.directories.add("../../web/maps")
     lint { abortOnError = true }
 }
 
@@ -44,5 +46,8 @@ dependencies {
     ksp("androidx.room:room-compiler:2.8.5")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    // Variant s OpenGL: základný vyžaduje Vulkan a na starších telefónoch by sa nenainštaloval.
+    implementation("org.maplibre.gl:android-sdk-opengl:13.8.1")
+    implementation("org.jsoup:jsoup:1.24.1")
     testImplementation("junit:junit:4.13.2")
 }

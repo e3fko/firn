@@ -22,43 +22,41 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import java.io.IOException
 import sk.firn.app.data.Age
 import sk.firn.app.data.Forecast
 import sk.firn.app.data.Item
-import sk.firn.app.data.Loaded
 import sk.firn.app.data.Resort
 import sk.firn.app.data.Section
 import sk.firn.app.data.age
 import sk.firn.app.data.toMillis
 import sk.firn.app.firn
 
-/** Načíta údaje a znova ich načíta po stlačení „Obnoviť“. null = ešte sa čaká. */
+private class Shown<T>(val value: T, val busy: Boolean, val offline: Boolean, val nextAt: Long)
+
+/** Najprv ukáže uložené údaje, potom ich na pozadí obnoví. */
 @Composable
-private fun <T> loading(key: Any?, load: suspend () -> Loaded<T>): Pair<Result<Loaded<T>>?, () -> Unit> {
+private fun <T> loading(key: Any?, read: suspend () -> T, refresh: suspend () -> Unit, nextAt: suspend () -> Long): Pair<Shown<T>?, () -> Unit> {
+    val repository = LocalContext.current.firn.repository
     var attempt by remember(key) { mutableIntStateOf(0) }
-    val result by produceState<Result<Loaded<T>>?>(null, key, attempt) {
-        value = try { Result.success(load()) } catch (e: IOException) { Result.failure(e) }
+    val shown by produceState<Shown<T>?>(null, key, attempt) {
+        value = Shown(read(), true, false, nextAt())
+        refresh()
+        value = Shown(read(), false, !repository.online(), nextAt())
     }
-    return result to { attempt++ }
+    return shown to { attempt++ }
 }
 
-private fun LazyListScope.connection(result: Result<Loaded<*>>?, retry: () -> Unit) {
+private fun LazyListScope.connection(shown: Shown<*>?, retry: () -> Unit) {
     item {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            val saved = result?.getOrNull()?.savedAt
             Column(Modifier.weight(1f).padding(top = 12.dp)) {
                 when {
-                    result == null -> Muted("Načítavam…")
-                    result.isFailure -> Muted(
-                        "Server neodpovedá a uložené údaje nemám. Skontroluj adresu v nastaveniach.",
-                        LocalStatus.current.closed,
-                    )
-                    saved != null -> Muted("Offline: uložené údaje z ${shortTime(saved)}", LocalStatus.current.warning)
-                    else -> Muted("Posledný známy stav")
+                    shown == null || shown.busy -> Muted("Zisťujem novinky na weboch stredísk…")
+                    shown.offline -> Muted("Bez internetu, vidíš uložené údaje", LocalStatus.current.warning)
+                    else -> Muted("Posledný známy stav. Ďalšie sťahovanie najskôr ${shortTime(shown.nextAt)}")
                 }
             }
-            TextButton(retry) { Text("Obnoviť") }
+            TextButton(retry, enabled = shown?.busy == false) { Text("Obnoviť") }
         }
     }
 }
@@ -66,11 +64,11 @@ private fun LazyListScope.connection(result: Result<Loaded<*>>?, retry: () -> Un
 @Composable
 fun ResortsScreen(open: (String) -> Unit) {
     val repository = LocalContext.current.firn.repository
-    val (result, retry) = loading(repository) { repository.resorts() }
+    val (shown, retry) = loading(repository, repository::resorts, repository::refreshAll) { repository.nextAt() }
     Page {
         item { Title("Strediská") }
-        connection(result, retry)
-        items(result?.getOrNull()?.value?.resorts.orEmpty(), key = { it.id }) { r ->
+        connection(shown, retry)
+        items(shown?.value.orEmpty(), key = { it.id }) { r ->
             Panel({ open(r.id) }) {
                 Text(r.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Muted("${r.region}, ${r.bottom.elevation}–${r.top.elevation} m n. m.")
@@ -137,12 +135,11 @@ private fun AgeLine(name: String, s: Section) {
 @Composable
 fun ResortScreen(id: String) {
     val repository = LocalContext.current.firn.repository
-    val (result, retry) = loading(id) { repository.resort(id) }
-    val (forecast, retryForecast) = loading("forecast/$id") { repository.forecast(id) }
-    val resort = result?.getOrNull()?.value
+    val (shown, retry) = loading(id, { repository.resort(id) to repository.forecast(id) }, { repository.refresh(id) }) { repository.nextAt(listOf(id)) }
+    val resort = shown?.value?.first
     Page {
         item { Title(resort?.name ?: "Stredisko") }
-        connection(result) { retry(); retryForecast() }
+        connection(shown, retry)
         if (resort != null) {
             item {
                 Panel {
@@ -152,6 +149,7 @@ fun ResortScreen(id: String) {
                     resort.section("status").data?.hours?.let { Muted("Prevádzkový čas podľa strediska: $it") }
                 }
             }
+            if (id in MAP_IDS) item { Subtitle("Mapa"); Panel { ResortMap(id) } }
             resort.section("status").data?.notice?.let { notice ->
                 item { Panel { Muted("Oznam strediska"); Text(notice) } }
             }
@@ -163,7 +161,7 @@ fun ResortScreen(id: String) {
             rows("Lanovky a vleky", "lifts", resort.section("lifts"), null) { it.length?.let { m -> "$m m" } ?: "" }
         }
         item { Subtitle("Predpoveď") }
-        forecastItems(forecast)
+        forecastItems(shown?.value?.second)
     }
 }
 
@@ -196,14 +194,17 @@ private fun LazyListScope.rows(title: String, name: String, section: Section, sn
     }
 }
 
-private fun LazyListScope.forecastItems(result: Result<Loaded<Forecast>>?) {
-    val data = result?.getOrNull()?.value?.data
+private fun LazyListScope.forecastItems(forecast: Forecast?) {
+    val data = forecast?.data
     if (data == null) {
-        val reason = if (result == null) "Načítavam…" else "Predpoveď je neznáma: ${result.getOrNull()?.value?.reason ?: "server neodpovedal"}"
-        item { Muted(reason) }
+        item { Muted(if (forecast == null) "Načítavam…" else "Predpoveď je neznáma: ${forecast.error ?: "ešte sa nestiahla"}") }
         return
     }
-    result.getOrNull()?.savedAt?.let { item { Muted("Uložená predpoveď z ${shortTime(it)}", LocalStatus.current.warning) } }
+    val old = System.currentTimeMillis() - data.fetchedAt > 3 * 3_600_000L
+    item {
+        Muted("${if (old) "Zastarané, s" else "S"}tiahnuté ${shortTime(data.fetchedAt)}", if (old) LocalStatus.current.warning else MaterialTheme.colorScheme.onSurfaceVariant)
+        forecast.error?.let { Muted("Novšiu sa nepodarilo stiahnuť: $it", LocalStatus.current.warning) }
+    }
     items(listOf(data.top, data.bottom)) { station ->
         Panel {
             Text("${station.name}, ${station.elevation} m n. m.", fontWeight = FontWeight.Bold)

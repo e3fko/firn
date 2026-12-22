@@ -2,42 +2,40 @@ package sk.firn.app
 
 import android.app.Application
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import sk.firn.app.data.Fetcher
 import sk.firn.app.data.FirnDb
 import sk.firn.app.data.ResortRepository
-import sk.firn.app.data.normalizeServer
+import sk.firn.app.data.RoomStorage
 
 class FirnApp : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val dao by lazy { FirnDb.open(this).dao() }
-    val settings by lazy { Settings(this) }
-    val repository by lazy { ResortRepository(dao) { settings.server } }
+    val repository by lazy { ResortRepository(RoomStorage(dao), Fetcher(), scope, ::isOnline) }
 
     override fun onCreate() {
         super.onCreate()
         // Nový proces = žiadny záznam nebeží. Čo ostalo otvorené, prerušil pád alebo systém.
-        recovery = scope.launch { dao.closeInterrupted() }
+        recovery = scope.launch {
+            dao.closeInterrupted()
+            dao.dropServerResponses()
+        }
     }
 
-    lateinit var recovery: kotlinx.coroutines.Job
+    lateinit var recovery: Job
         private set
+
+    private fun isOnline(): Boolean {
+        val manager = getSystemService(ConnectivityManager::class.java)
+        val network = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
+        return network.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
 }
 
 val Context.firn: FirnApp get() = applicationContext as FirnApp
-
-class Settings(context: Context) {
-    private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-
-    val server: String get() = prefs.getString("server", null) ?: DEFAULT_SERVER
-
-    fun setServer(input: String): Boolean {
-        val url = normalizeServer(input, allowHttp = BuildConfig.DEBUG) ?: return false
-        prefs.edit().putString("server", url).apply()
-        return true
-    }
-
-    private companion object { const val DEFAULT_SERVER = "http://127.0.0.1:8000" }
-}

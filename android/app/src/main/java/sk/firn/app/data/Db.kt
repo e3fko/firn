@@ -44,7 +44,7 @@ data class PointRow(
     fun toPoint() = GpsPoint(timeMs, lat, lon, altitude, accuracy, speed)
 }
 
-/** Posledná úspešná odpoveď servera, aby strediská fungovali offline. */
+/** Posledné údaje stredísk a predpovede, aby fungovali offline. */
 @Entity(tableName = "responses")
 data class SavedResponse(@PrimaryKey val path: String, val body: String, val savedAt: Long)
 
@@ -65,6 +65,8 @@ interface FirnDao {
     suspend fun closeInterrupted(): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(response: SavedResponse)
+    /** Odpovede zo staršej verzie, ktorá čítala údaje cez server. */
+    @Query("DELETE FROM responses WHERE path LIKE '/api/%'") suspend fun dropServerResponses()
     @Query("SELECT * FROM responses WHERE path = :path") suspend fun saved(path: String): SavedResponse?
 }
 

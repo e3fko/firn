@@ -8,40 +8,34 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.io.IOException
-import kotlin.math.cos
-import kotlin.math.max
-import kotlin.math.min
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -51,11 +45,17 @@ import sk.firn.app.record.RecordingService
 import sk.firn.app.record.Signal
 import sk.firn.app.track.GpsPoint
 import sk.firn.app.track.Kind
+import sk.firn.app.track.LinePoint
 import sk.firn.app.track.Segment
 import sk.firn.app.track.Summary
 import sk.firn.app.track.TrackAnalyzer
+import sk.firn.app.track.acceptedPoints
+import sk.firn.app.track.colorByKind
+import sk.firn.app.track.colorBySpeed
 import sk.firn.app.track.toCsv
 import sk.firn.app.track.toGpx
+import sk.firn.app.track.trackGeoJson
+import sk.firn.app.track.trackLine
 
 @Composable
 fun RecordScreen(simulate: Boolean) {
@@ -74,7 +74,7 @@ fun RecordScreen(simulate: Boolean) {
             item {
                 Panel {
                     Text("Trasa, čas, rýchlosť a zjazdené prevýšenie. Záznam beží aj pri vypnutom displeji, kým ho nezastavíš.")
-                    Muted("Jazdy zostávajú iba v tomto zariadení, nikam sa neposielajú.")
+                    Muted("Jazdy zostávajú iba v tomto zariadení. Podklad mapy sa sťahuje z OpenFreeMap, ten preto vidí, ktorú oblasť si prezeráš.")
                     if (denied) Muted("Bez presnej polohy sa jazda nedá zaznamenať. Povoľ ju v nastaveniach aplikácie.", LocalStatus.current.closed)
                 }
             }
@@ -110,6 +110,7 @@ fun RecordScreen(simulate: Boolean) {
                     colors = ButtonDefaults.buttonColors(MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.background),
                 ) { Text("Stop") }
             }
+            item { Panel { TrackPanel(now.track, now.summary.segments, live = true) } }
         }
     }
 }
@@ -117,9 +118,10 @@ fun RecordScreen(simulate: Boolean) {
 @Composable
 private fun Stats(s: Summary, durationMs: Long) = Facts(
     "Čas" to duration(durationMs),
-    "Vzdialenosť" to km(s.distanceM),
-    "Zjazdené prevýšenie" to meters(s.descentM),
     "Max. rýchlosť" to kmh(s.maxSpeed),
+    "Celková vzdialenosť" to km(s.distanceM),
+    "Z kopca" to km(s.runDistanceM),
+    "Zjazdené prevýšenie" to meters(s.descentM),
     "Jazdy" to s.runs.toString(),
     "Lanovky" to s.lifts.toString(),
 )
@@ -147,7 +149,7 @@ private fun Notes(ride: Ride) {
     if (ride.simulated) Muted("Umelá jazda (iba debug)")
 }
 
-private class RideData(val ride: Ride, val points: List<GpsPoint>, val summary: Summary)
+private class RideData(val ride: Ride, val points: List<GpsPoint>, val accepted: List<GpsPoint>, val summary: Summary)
 
 @Composable
 fun RideScreen(id: Long, close: () -> Unit) {
@@ -159,7 +161,7 @@ fun RideScreen(id: Long, close: () -> Unit) {
         value = withContext(Dispatchers.Default) {
             val ride = dao.ride(id) ?: return@withContext null
             val points = dao.points(id).map { it.toPoint() }
-            RideData(ride, points, TrackAnalyzer.analyze(points))
+            RideData(ride, points, acceptedPoints(points), TrackAnalyzer.analyze(points))
         }
     }
 
@@ -186,7 +188,7 @@ fun RideScreen(id: Long, close: () -> Unit) {
         val s = d.summary
         item { Title(dateTime(d.ride.startedAt)); Notes(d.ride) }
         item { Panel { Stats(s, (d.ride.endedAt ?: d.ride.startedAt) - d.ride.startedAt) } }
-        if (s.accepted > 1) item { Panel { Route(d.points, s.segments); Muted("Plná farba je jazda, šedá lanovka alebo presun. Sever je hore.") } }
+        if (s.accepted > 1) item { Panel { TrackPanel(d.accepted, s.segments, live = false) } }
         item {
             Muted("Bodov GPS: ${s.accepted}, zahodených ako šum: ${s.rejected}")
             if (s.gaps > 0) Muted("Bez signálu: ${s.gaps}×, spolu ${duration(s.gapMs)}. Tento čas sa do vzdialenosti nepočíta.", LocalStatus.current.warning)
@@ -219,31 +221,31 @@ fun RideScreen(id: Long, close: () -> Unit) {
     }
 }
 
-/** Nákres trasy bez mapy, takže sa nič nesťahuje ani neposiela. */
+private const val RUN_COLOR = "#1f8fff"
+private const val OTHER_COLOR = "#b8c4c9"
+
+/** Mapa trasy s prepínačom farieb a graf rýchlosti. Pri zázname sleduje polohu, pri uloženej jazde ukáže celú trasu. */
 @Composable
-private fun Route(points: List<GpsPoint>, segments: List<Segment>) {
-    val runColor = MaterialTheme.colorScheme.primary
-    val otherColor = LocalStatus.current.lift
-    val good = remember(points) {
-        val filter = TrackAnalyzer()
-        points.filter(filter::add)
+private fun TrackPanel(accepted: List<GpsPoint>, segments: List<Segment>, live: Boolean) {
+    var bySpeed by rememberSaveable { mutableStateOf(false) }
+    var follow by rememberSaveable { mutableStateOf(true) }
+    val map = rememberMap()
+    val line by produceState(emptyList<LinePoint>(), accepted) { value = withContext(Dispatchers.Default) { trackLine(accepted) } }
+    LaunchedEffect(map) { map.onGesture = { follow = false } }
+    LaunchedEffect(map, line, bySpeed) {
+        map.track(withContext(Dispatchers.Default) {
+            trackGeoJson(line, if (bySpeed) colorBySpeed(line) else colorByKind(line, segments, RUN_COLOR, OTHER_COLOR))
+        })
     }
-    val runs = remember(segments) { segments.filter { it.kind == Kind.RUN } }
-    Canvas(Modifier.fillMaxWidth().height(280.dp).semantics { contentDescription = "Nákres trasy" }) {
-        val shrink = cos(Math.toRadians(good.first().lat))
-        val xs = good.map { it.lon * shrink }
-        val ys = good.map { -it.lat }
-        val (minX, minY) = xs.min() to ys.min()
-        val (spanX, spanY) = (xs.max() - minX) to (ys.max() - minY)
-        val pad = 12.dp.toPx()
-        val scale = min((size.width - 2 * pad) / max(spanX, 1e-6), (size.height - 2 * pad) / max(spanY, 1e-6))
-        val left = (size.width - spanX * scale) / 2
-        val top = (size.height - spanY * scale) / 2
-        fun at(i: Int) = Offset((left + (xs[i] - minX) * scale).toFloat(), (top + (ys[i] - minY) * scale).toFloat())
-        for (i in 1 until good.size) {
-            if (good[i].timeMs - good[i - 1].timeMs > TrackAnalyzer.GAP_MS) continue
-            val isRun = runs.any { good[i].timeMs in it.startMs..it.endMs }
-            drawLine(if (isRun) runColor else otherColor, at(i - 1), at(i), (if (isRun) 4 else 2).dp.toPx(), StrokeCap.Round)
-        }
+    if (live) LaunchedEffect(map, accepted, follow) { accepted.lastOrNull()?.let { map.position(it, follow) } }
+    else LaunchedEffect(map, accepted) { boundsOf(accepted)?.let(map::show) }
+
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(bySpeed, { bySpeed = !bySpeed }, { Text("Farba podľa rýchlosti") })
+        if (live) FilterChip(follow, { follow = !follow }, { Text("Sledovať polohu") })
     }
+    MapBox(map, "Mapa s trasou jazdy")
+    if (bySpeed) SpeedLegend(line.maxOfOrNull { it.speed } ?: 0.0)
+    else Muted("Modrá je jazda, šedá lanovka alebo presun.")
+    SpeedChart(line)
 }

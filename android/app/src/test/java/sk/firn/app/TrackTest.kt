@@ -1,6 +1,10 @@
 package sk.firn.app
 
 import java.util.Random
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -8,8 +12,15 @@ import org.junit.Test
 import sk.firn.app.track.GpsPoint
 import sk.firn.app.track.Kind
 import sk.firn.app.track.TrackAnalyzer
+import sk.firn.app.track.colorByKind
+import sk.firn.app.track.colorBySpeed
+import sk.firn.app.track.hex
+import sk.firn.app.track.speedChart
+import sk.firn.app.track.speedColor
 import sk.firn.app.track.toCsv
 import sk.firn.app.track.toGpx
+import sk.firn.app.track.trackGeoJson
+import sk.firn.app.track.trackLine
 
 /** Umelá trasa so známym výsledkom: vieme presne, čo má vyjsť. */
 private class Course(seed: Long = 7, private val noiseM: Double = 0.0, private val altNoise: Double = 0.0) {
@@ -153,6 +164,53 @@ class TrackTest {
         val c = Course().go(10, 10.0, 0.0)
         c.points += c.points[3]
         assertEquals(1, c.summary().rejected)
+    }
+
+    @Test fun totalAndDownhillDistanceDiffer() {
+        val s = Course().go(300, 5.0, 450.0).go(200, 12.0, -450.0).summary()
+        assertEquals(3900.0, s.distanceM, LAST_STEP)
+        assertEquals(2400.0, s.runDistanceM, 2 * LAST_STEP)
+    }
+
+    @Test fun fastStartOfTheRunDoesNotCountForTheLift() {
+        val s = Course().go(60, 5.0, 180.0).go(20, 20.0, -60.0).go(60, 8.0, -120.0).go(60, 5.0, 180.0).summary()
+        assertEquals(listOf(Kind.LIFT, Kind.RUN, Kind.LIFT), s.segments.map { it.kind })
+        assertEquals(20.0, s.segments[1].maxSpeed, 0.01)
+        // Vyhladená výška má vrchol o chvíľu neskôr, na hrane preto smie ostať najviac pár sekúnd zjazdu.
+        assertEquals(5.0, s.segments[2].maxSpeed, 3.01)
+        val slow = Course().go(60, 5.0, 180.0).go(20, 5.0, 0.0).go(60, 20.0, -180.0).summary()
+        assertEquals(5.0, slow.segments[0].maxSpeed, 0.01)
+    }
+
+    @Test fun speedColorsGoFromGreenToRed() {
+        assertEquals("#2ea04f", hex(speedColor(0.0)))
+        assertEquals("#f2c230", hex(speedColor(0.5)))
+        assertEquals("#d7263d", hex(speedColor(1.0)))
+        assertEquals("#d7263d", hex(speedColor(9.0)))
+        val line = trackLine(Course().go(20, 2.0, 0.0).go(20, 20.0, 0.0).points)
+        val json = Json.parseToJsonElement(trackGeoJson(line, colorBySpeed(line))).jsonObject.getValue("features").jsonArray
+        val colors = json.map { it.jsonObject.getValue("properties").jsonObject.getValue("color").jsonPrimitive.content }
+        assertEquals("#d7263d", colors.last())
+        assertEquals(2, colors.size) // susedné úseky rovnakej farby sú spojené
+    }
+
+    @Test fun trackIsBrokenAtLostSignalAndRunsHaveTheirColor() {
+        val c = Course().go(60, 5.0, 100.0).go(60, 10.0, -100.0).silence(60).go(60, 10.0, -100.0)
+        val line = trackLine(c.points)
+        assertEquals(2, line.count { it.afterGap })
+        val json = Json.parseToJsonElement(trackGeoJson(line, colorByKind(line, c.summary().segments, "RUN", "OTHER"))).jsonObject
+        val colors = json.getValue("features").jsonArray.map { it.jsonObject.getValue("properties").jsonObject.getValue("color").jsonPrimitive.content }
+        assertEquals("OTHER", colors.first())
+        assertEquals(2, colors.count { it == "RUN" })
+        Json.parseToJsonElement(trackGeoJson(emptyList()) { "" })
+    }
+
+    @Test fun chartKeepsThePeakAndTheGap() {
+        val c = Course().go(2000, 5.0, 0.0).go(5, 25.0, 0.0).silence(60).go(2000, 5.0, 0.0)
+        val chart = speedChart(trackLine(c.points), 300)
+        assertTrue(chart.size <= 300)
+        assertEquals(25.0, chart.maxOf { it.speed }, 0.01)
+        assertEquals(2, chart.count { it.afterGap })
     }
 
     @Test fun exports() {
