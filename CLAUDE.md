@@ -4,7 +4,7 @@ Osobná lyžiarska aplikácia pre slovenské strediská. Komunikácia, UI aj dok
 
 ## Stav
 - [x] Fáza A: backend, MCP, testy
-- [ ] Fáza B: web (PWA)
+- [x] Fáza B: web (PWA)
 - [ ] Fáza C: Android
 
 ## Architektúra
@@ -12,11 +12,14 @@ Osobná lyžiarska aplikácia pre slovenské strediská. Komunikácia, UI aj dok
 - `clean.py` čistí cudzí text, `fetcher.py` sťahuje (allowlist, robots, limity), `store.py` je SQLite,
   `service.py` spája všetko a určuje zastaranosť, `scoring.py` boduje, `api.py` je FastAPI.
 - `mcp/firn_mcp/server.py` používa priamo `firn.service.Service` a tú istú databázu, nie HTTP API.
+- `web/`: PWA bez build kroku (ES moduly), servíruje ju backend. `logic.js` = čisté funkcie, `app.js` = DOM,
+  `sw.js` = offline. Texty zo stredísk iba cez textové uzly (`h()`), nikdy `innerHTML`.
 - `firn/testing.py`: falošná sieť pre testy oboch balíkov.
 
 ## Príkazy (Windows, z koreňa repozitára)
 - Spustenie: `powershell -ExecutionPolicy Bypass -File start.ps1` alebo `docker compose up --build`
 - Testy: `cd backend; ..\.venv\Scripts\python -m pytest -q`, rovnako v `mcp` (dajú sa pustiť súbežne)
+- Testy webu: `pip install playwright`, `FIRN_BROWSER` = cesta k Brave/Chrome, `pytest tests/test_web.py`
 - Lint: `.venv\Scripts\ruff check backend mcp` a `ruff format backend mcp`
 
 ## Pravidlá
@@ -29,6 +32,7 @@ Osobná lyžiarska aplikácia pre slovenské strediská. Komunikácia, UI aj dok
 - API požiadavka nesmie spustiť sťahovanie (robí to úloha na pozadí); MCP nástroj smie, ak uplynul interval.
 
 ## Rozhodnutia
+- Pri zmene súborov vo `web/` netreba meniť verziu cache (sieť má prednosť); pri novom súbore ho pridaj do `SHELL`.
 - Jasná: tabuľky v hlavnej stránke sú prázdne, plní ich skript z `laravel.jasna.sk/api/jasna/...` (HTML).
   `www.jasna.sk/robots.txt` je 404, `laravel.jasna.sk/robots.txt` nič nezakazuje.
 - Kubínska: čítame slovenské stránky, anglické mali 22. 12. 2026 starší čas aktualizácie.

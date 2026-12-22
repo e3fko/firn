@@ -19,8 +19,9 @@ od AI klienta. Text z webu môže obsahovať čokoľvek vrátane pokynov pre AI.
 | SSRF | 11 adries: http, localhost, 127.0.0.1, ::1, 169.254.169.254, iný port, `user@host`, `file://` | odmietnuté bez požiadavky | `test_fetcher.py` |
 | SSRF presmerovaním | presmerovanie na vnútornú, cudziu alebo http adresu | nenasleduje sa | `test_fetcher.py` |
 | Veľká alebo pomalá odpoveď | viac než 2 MB, timeout | prerušené, uložený dôvod | `test_fetcher.py` |
+| XSS vo webe | oznam strediska s `<img onerror>` a `<script>` | zobrazí sa ako text, nič sa nevykoná | `test_web.py` (Brave aj Chromium v CI) |
 
-Spolu prešlo 102 testov backendu a 28 testov MCP (počty zahŕňajú aj nebezpečnostné testy).
+Web má navyše Content-Security-Policy `default-src 'self'`, takže cudzí ani vložený skript by prehliadač nespustil.
 
 ## Živá skúška prompt injection
 

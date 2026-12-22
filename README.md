@@ -1,6 +1,6 @@
 # Firn
 
-[![Backend a MCP](https://github.com/e3fko/firn/actions/workflows/python.yml/badge.svg)](https://github.com/e3fko/firn/actions/workflows/python.yml)
+[![Backend, MCP a web](https://github.com/e3fko/firn/actions/workflows/python.yml/badge.svg)](https://github.com/e3fko/firn/actions/workflows/python.yml)
 
 Osobná aplikácia, ktorá na jednom mieste ukazuje stav slovenských lyžiarskych stredísk: lanovky, zjazdovky,
 sneh a predpoveď. Cez MCP server sa na to isté vie opýtať aj AI asistent: **„Kam ísť zajtra lyžovať?“**
@@ -16,11 +16,19 @@ Strediská: Jasná, Kubínska hoľa, Veľká Rača, Skipark Kálnica.
 |---|---|
 | Backend (FastAPI, SQLite) | hotové |
 | MCP server | hotové |
-| Web (PWA) | pripravuje sa |
+| Web (PWA) | hotové |
 | Android | pripravuje sa |
 
 Hlavná zásada: **radšej „neznáme“ než nesprávne.** Každá časť údajov má zdroj, čas zo stránky, čas stiahnutia
 a príznak zastarania. Keď čítanie zlyhá, uloží sa dôvod; starý údaj sa vráti iba oddelene ako `last_known`.
+
+## Ako to vyzerá
+
+![Prehľad stredísk na počítači](docs/img/web-prehlad.png)
+
+| Mobil | Tmavý režim |
+|---|---|
+| ![Prehľad na mobile](docs/img/web-mobil.png) | ![Detail Veľkej Rače v tmavom režime](docs/img/web-detail-tmavy.png) |
 
 ## Ako to funguje
 
@@ -32,6 +40,7 @@ flowchart LR
     D --> S[Service<br/>zastaranosť]
     S --> A[HTTP API]
     S --> M[MCP server]
+    A --> B[Web, PWA]
     M --> C[Claude Code]
 ```
 
@@ -52,7 +61,7 @@ powershell -ExecutionPolicy Bypass -File start.ps1
 ./start.sh
 ```
 
-API beží na <http://127.0.0.1:8000>, dokumentácia na <http://127.0.0.1:8000/docs>. Počúva iba na tomto počítači.
+Web beží na <http://127.0.0.1:8000>, dokumentácia API na <http://127.0.0.1:8000/docs>. Počúva iba na tomto počítači.
 
 | Endpoint | Čo vracia |
 |---|---|
@@ -63,6 +72,12 @@ API beží na <http://127.0.0.1:8000>, dokumentácia na <http://127.0.0.1:8000/d
 | `/api/resorts/{id}/forecast` | predpoveď pre dolnú a hornú stanicu |
 
 Nastavenia cez premenné prostredia: `FIRN_DB`, `FIRN_HOST`, `FIRN_PORT`, `FIRN_AUTO_REFRESH=0` (bez sťahovania).
+
+### Inštalácia webu ako aplikácie
+
+V Chrome, Edge alebo Brave otvor <http://127.0.0.1:8000> a v paneli s adresou zvoľ „Inštalovať“. Bez spojenia so
+serverom sa ukážu posledné uložené údaje s upozornením. Na inom zariadení než tomto počítači vyžaduje prehliadač
+pre inštaláciu a offline režim HTTPS, ktoré projekt nerieši.
 
 ## Pripojenie MCP do Claude Code
 
@@ -112,6 +127,9 @@ Skutočná odpoveď z 22. 12. 2026 (skrátená):
 cd backend && ../.venv/Scripts/python -m pytest -q
 cd mcp && ../.venv/Scripts/python -m pytest -q
 ```
+
+Testy webu potrebujú `pip install playwright` a prehliadač (`playwright install chromium` alebo cesta v `FIRN_BROWSER`),
+inak sa preskočia.
 
 Bežia na skrátených ukážkach HTML s falošnou sieťou, nikdy na živých weboch.
 

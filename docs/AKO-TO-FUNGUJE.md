@@ -67,3 +67,48 @@ presmerovaním. Preto presmerovania spracúvam ručne a každú adresu overujem 
 **5. Prečo testuješ na uložených ukážkach a čo tým nezistíš?**
 Testy sú rýchle, opakovateľné a nezaťažujú cudzie weby. Nezistia však, že sa živá stránka zmenila. To ukáže až
 prevádzka: v histórii pribudnú chyby s dôvodom.
+
+## Fáza B: web
+
+### Hlavné časti
+
+- **`app.js`** podľa adresy (`#/jasna`) stiahne údaje z API a poskladá stránku.
+- **`logic.js`** sú čisté funkcie: vek údajov, formátovanie, popis počasia. Nesiahajú na stránku, ľahko sa testujú.
+- **`sw.js`** (service worker) stojí medzi stránkou a sieťou. Vždy skúsi server; keď neodpovie, vráti uloženú odpoveď
+  a označí ju hlavičkou, podľa ktorej stránka ukáže upozornenie.
+- **`theme.js`** nastaví tmavý režim ešte pred vykreslením, aby stránka neblikla.
+
+### Prečo je to takto a aké boli alternatívy
+
+**Bez frameworku.** Dve obrazovky a žiadny zložitý stav. React by pridal Node, build a stovky závislostí. Pri väčšej
+aplikácii by sa oplatil.
+
+**Web servíruje backend.** Jedna adresa, žiadne CORS, jeden príkaz na spustenie.
+
+**Najprv sieť, potom cache.** Pri snehu je čerstvosť dôležitejšia než rýchlosť. Opačné poradie by ukazovalo staré údaje,
+aj keď je server dostupný.
+
+**Zastaranosť sa počíta znova v prehliadači.** Odpoveď uložená ako „čerstvá“ môže byť o päť hodín stará. Je na to test.
+
+**Texty iba cez textové uzly.** Oznam strediska je cudzí text. Cez `innerHTML` by mohol spustiť skript.
+
+### 5 otázok na pohovor
+
+**1. Čo je PWA a čo k nej treba?**
+Web, ktorý sa dá nainštalovať a funguje aj offline. Treba manifest s ikonami, service worker a bezpečné pripojenie:
+HTTPS alebo `localhost`.
+
+**2. Aké stratégie cache poznáš a prečo táto?**
+Najprv cache (rýchle, vhodné pre nemenné súbory), najprv sieť (čerstvé) a kombinácia, ktorá ukáže cache a na pozadí ju
+obnoví. Pri stave lanoviek nesmiem ukázať starý údaj, keď viem získať nový, preto najprv sieť.
+
+**3. Ako sa brániš XSS?**
+Dve vrstvy. Text vkladám ako text, nie ako HTML. Keby som to niekde pokazil, Content-Security-Policy vložený skript
+nespustí.
+
+**4. Čo sa stane, keď používateľ rýchlo prekliká dve strediská?**
+Každé vykreslenie dostane poradové číslo. Pomalšia staršia odpoveď zistí, že už nie je posledná, a zahodí sa.
+
+**5. Ako testuješ web?**
+Playwright otvorí skutočný prehliadač pri štyroch šírkach, sleduje chyby v konzole a vodorovné pretečenie, vypne
+server a overí offline režim. Netestujem Safari ani čítačku obrazovky.
