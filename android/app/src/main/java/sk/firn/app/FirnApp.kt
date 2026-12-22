@@ -14,13 +14,16 @@ import sk.firn.app.data.FirnDb
 import sk.firn.app.data.Importer
 import sk.firn.app.data.ResortRepository
 import sk.firn.app.data.RoomStorage
+import sk.firn.app.data.SOURCES
+import sk.firn.app.track.Pistes
 
 class FirnApp : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val dao by lazy { FirnDb.open(this).dao() }
     val repository by lazy { ResortRepository(RoomStorage(dao), Fetcher(), scope, ::isOnline) }
 
-    val importer by lazy { Importer(this, dao, scope) }
+    val pistes by lazy { Pistes(SOURCES.map { r -> assets.open("${r.id}.geojson").bufferedReader().use { it.readText() } }) }
+    val importer by lazy { Importer(this, dao, scope) { pistes } }
 
     override fun onCreate() {
         super.onCreate()

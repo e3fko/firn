@@ -66,13 +66,18 @@ import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import sk.firn.app.data.SOURCES
 import sk.firn.app.track.GpsPoint
+import sk.firn.app.track.Level
 
 val MAP_IDS = SOURCES.map { it.id }
 private const val EMPTY = """{"type":"FeatureCollection","features":[]}"""
 
+/** Mimo známej trate. Fialová sa nepletie so žiadnou zjazdovkou ani lanovkou. */
+private const val OFF = "#9b3fc4"
+const val LIFT_COLOR = "#7d8a90"
 private const val EASY = "#1f62c4"
 private const val MEDIUM = "#c5282f"
 private const val HARD = "#12181b"
+val LEVEL_COLORS = mapOf(Level.EASY to EASY, Level.MEDIUM to MEDIUM, Level.HARD to HARD, Level.OFF to OFF)
 private const val UNKNOWN = "#6b7f87"
 private const val LIFT = "#53676f"
 private const val INK = "#12262e"
@@ -120,6 +125,7 @@ class MapState internal constructor(context: Context) {
     private var map: MapLibreMap? = null
     private var style: Style? = null
     private var track = EMPTY
+    private var edge = INK
     private var position: GpsPoint? = null
     private var bounds: Bounds? = null
     var onGesture: () -> Unit = {}
@@ -140,7 +146,7 @@ class MapState internal constructor(context: Context) {
                 loaded.addSource(GeoJsonSource("track", track))
                 loaded.addSource(GeoJsonSource("position", pointJson()))
                 val round = arrayOf(lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND))
-                loaded.addLayer(LineLayer("track-edge", "track").withProperties(*round, lineWidth(8f), lineColor(INK)))
+                loaded.addLayer(LineLayer("track-edge", "track").withProperties(*round, lineWidth(8f), lineColor(edge)))
                 loaded.addLayer(LineLayer("track", "track").withProperties(*round, lineWidth(5f), lineColor(toColor(get("color")))))
                 loaded.addLayer(CircleLayer("position", "position").withProperties(
                     circleRadius(7f), circleColor("#1f8fff"), circleStrokeColor("#ffffff"), circleStrokeWidth(3f),
@@ -174,8 +180,11 @@ class MapState internal constructor(context: Context) {
 
     private fun pointJson() = position?.let { """{"type":"Point","coordinates":[${it.lon},${it.lat}]}""" } ?: EMPTY
 
-    fun track(geoJson: String) {
+    /** [light]: biely okraj odlíši prejdenú trasu od rovnako zafarbených zjazdoviek pod ňou. */
+    fun track(geoJson: String, light: Boolean) {
         track = geoJson
+        edge = if (light) "#ffffff" else INK
+        style?.getLayer("track-edge")?.setProperties(lineColor(edge))
         style?.getSourceAs<GeoJsonSource>("track")?.setGeoJson(geoJson)
     }
 
@@ -239,11 +248,17 @@ fun MapBox(state: MapState, description: String) {
     Muted("Mapa: © OpenStreetMap, OpenMapTiles, OpenFreeMap")
 }
 
+@Composable
+fun PisteLegend() = Legend(EASY to "ľahká", MEDIUM to "stredná", HARD to "ťažká", UNKNOWN to "neznáma", LIFT to "lanovka (čiarkovane)")
+
+@Composable
+fun TrackLegend() = Legend(EASY to "modrá", MEDIUM to "červená", HARD to "čierna", OFF to "mimo známej trate", LIFT_COLOR to "lanovka alebo presun")
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PisteLegend() {
+private fun Legend(vararg colors: Pair<String, String>) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        for ((color, text) in listOf(EASY to "ľahká", MEDIUM to "stredná", HARD to "ťažká", UNKNOWN to "neznáma", LIFT to "lanovka (čiarkovane)")) {
+        for ((color, text) in colors) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 // Biely okraj: čierna trať by v tmavom režime splynula s pozadím.
                 Box(Modifier.background(Color.White).padding(2.dp).size(18.dp, 4.dp).background(Color(android.graphics.Color.parseColor(color))))

@@ -162,6 +162,11 @@ sa spolu s trasou kreslia aj bez internetu; sťahuje sa iba podklad. Google Maps
 **Farby sú relatívne k jednej jazde.** Červená je najrýchlejšie miesto tejto jazdy, nie pevná rýchlosť. Rozdiely
 vidno aj u začiatočníka, dve jazdy sa však podľa farby porovnávať nedajú. Preto je pod mapou legenda s km/h.
 
+**Farba trasy podľa zjazdovky.** Zobrať pre každý bod najbližšiu trať nestačí: na križovatkách a pri súbehu by farba
+blikala. Preto sa hľadá priebeh celej jazdy s najmenšou odchýlkou, v ktorom každá zmena farby niečo stojí (Viterbiho
+algoritmus). Ďalej než 45 m od všetkých tratí sa farba neháda a úsek je „mimo známej trate“. Lanovku dole prezradí cesta
+priamo pod lanom stálou rýchlosťou, takže sa nepočíta ako jazda.
+
 **Import číta súbory, nie cudzie účty.** Prihlasovanie do Bergfexu alebo Samsungu by znamenalo heslá a závislosť od cudzej
 služby. Zo súboru sa uložia iba body a všetko ostatné sa vypočíta rovnako ako pri vlastnom zázname. Lyžovanie sa spozná
 podľa lanovky: stúpanie aspoň 50 m rýchlosťou 0,6 m/s bicyklom bežne nejde. Deň nahratý z dvoch aplikácií sa odhalí

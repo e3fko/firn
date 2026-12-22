@@ -12,7 +12,9 @@ import org.junit.Test
 import sk.firn.app.track.GpsPoint
 import sk.firn.app.track.Kind
 import sk.firn.app.track.TrackAnalyzer
-import sk.firn.app.track.colorByKind
+import sk.firn.app.track.Level
+import sk.firn.app.track.colorByLevel
+import sk.firn.app.track.Pistes
 import sk.firn.app.track.colorBySpeed
 import sk.firn.app.track.hex
 import sk.firn.app.track.speedChart
@@ -20,6 +22,7 @@ import sk.firn.app.track.speedColor
 import sk.firn.app.track.toCsv
 import sk.firn.app.track.toGpx
 import sk.firn.app.track.trackGeoJson
+import sk.firn.app.track.levels
 import sk.firn.app.track.trackLine
 
 /** Umelá trasa so známym výsledkom: vieme presne, čo má vyjsť. */
@@ -198,7 +201,7 @@ class TrackTest {
         val c = Course().go(60, 5.0, 100.0).go(60, 10.0, -100.0).silence(60).go(60, 10.0, -100.0)
         val line = trackLine(c.points)
         assertEquals(2, line.count { it.afterGap })
-        val json = Json.parseToJsonElement(trackGeoJson(line, colorByKind(line, c.summary().segments, "RUN", "OTHER"))).jsonObject
+        val json = Json.parseToJsonElement(trackGeoJson(line, colorByLevel(levels(line, c.summary().segments, Pistes(emptyList())), mapOf(Level.OFF to "RUN"), "OTHER"))).jsonObject
         val colors = json.getValue("features").jsonArray.map { it.jsonObject.getValue("properties").jsonObject.getValue("color").jsonPrimitive.content }
         assertEquals("OTHER", colors.first())
         assertEquals(2, colors.count { it == "RUN" })

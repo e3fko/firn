@@ -73,16 +73,6 @@ fun colorBySpeed(line: List<LinePoint>): (Int) -> String {
     return { i -> hex(speedColor((line[i].speed / max * STEPS).roundToInt() / STEPS.toDouble())) }
 }
 
-fun colorByKind(line: List<LinePoint>, segments: List<Segment>, run: String, other: String): (Int) -> String {
-    val runs = segments.filter { it.kind == Kind.RUN }
-    var at = 0
-    return { i -> // body aj úseky idú podľa času, stačí jeden prechod
-        val t = line[i].point.timeMs
-        while (at < runs.size && runs[at].endMs < t) at++
-        if (at < runs.size && t >= runs[at].startMs) run else other
-    }
-}
-
 /** Najviac [columns] bodov do grafu. Z každého stĺpca ostane najvyššia rýchlosť, aby sa špička nestratila. */
 fun speedChart(line: List<LinePoint>, columns: Int): List<LinePoint> {
     if (line.size <= columns) return line

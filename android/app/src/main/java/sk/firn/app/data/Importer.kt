@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import sk.firn.app.track.GpsPoint
 import sk.firn.app.track.IMPORT_GAP_MS
 import sk.firn.app.track.ImportError
+import sk.firn.app.track.Pistes
 import sk.firn.app.track.Summary
 import sk.firn.app.track.TrackAnalyzer
 import sk.firn.app.track.forEachInZip
@@ -39,7 +40,7 @@ sealed interface ImportState {
     data class Finished(val saved: Int, val problems: List<String>) : ImportState
 }
 
-class Importer(private val context: Context, private val dao: FirnDao, private val scope: CoroutineScope) {
+class Importer(private val context: Context, private val dao: FirnDao, private val scope: CoroutineScope, private val pistes: () -> Pistes) {
     private val flow = MutableStateFlow<ImportState?>(null)
     val state: StateFlow<ImportState?> = flow
     private var job: Job? = null
@@ -116,7 +117,7 @@ class Importer(private val context: Context, private val dao: FirnDao, private v
         val points = attempt(label, found, first) ?: return
         splitRides(points).forEachIndexed { index, ride ->
             val range = ride.first().timeMs..ride.last().timeMs
-            val summary = TrackAnalyzer.analyze(ride, IMPORT_GAP_MS)
+            val summary = pistes().correct(TrackAnalyzer.analyze(ride, IMPORT_GAP_MS), ride)
             val skiing = looksLikeSkiing(summary)
             val duplicate = found.busy.any { overlaps(it, range) }
             val chosen = !duplicate && (picked || skiing)

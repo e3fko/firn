@@ -51,11 +51,12 @@ import sk.firn.app.track.Segment
 import sk.firn.app.track.Summary
 import sk.firn.app.track.TrackAnalyzer
 import sk.firn.app.track.acceptedPoints
-import sk.firn.app.track.colorByKind
+import sk.firn.app.track.colorByLevel
 import sk.firn.app.track.colorBySpeed
 import sk.firn.app.track.toCsv
 import sk.firn.app.track.toGpx
 import sk.firn.app.track.trackGeoJson
+import sk.firn.app.track.levels
 import sk.firn.app.track.trackLine
 
 @Composable
@@ -169,7 +170,8 @@ fun RideScreen(id: Long, close: () -> Unit) {
             val ride = dao.ride(id) ?: return@withContext null
             val points = dao.points(id).map { it.toPoint() }
             val gap = ride.gapMs
-            RideData(ride, points, acceptedPoints(points, gap), TrackAnalyzer.analyze(points, gap))
+            val accepted = acceptedPoints(points, gap)
+            RideData(ride, points, accepted, context.firn.pistes.correct(TrackAnalyzer.analyze(points, gap), accepted))
         }
     }
 
@@ -229,21 +231,22 @@ fun RideScreen(id: Long, close: () -> Unit) {
     }
 }
 
-private const val RUN_COLOR = "#1f8fff"
-private const val OTHER_COLOR = "#b8c4c9"
-
 /** Mapa trasy s prepínačom farieb a graf rýchlosti. Pri zázname sleduje polohu, pri uloženej jazde ukáže celú trasu. */
 @Composable
 private fun TrackPanel(accepted: List<GpsPoint>, segments: List<Segment>, live: Boolean, gapMs: Long = TrackAnalyzer.GAP_MS) {
     var bySpeed by rememberSaveable { mutableStateOf(false) }
     var follow by rememberSaveable { mutableStateOf(true) }
     val map = rememberMap()
+    val app = LocalContext.current.firn
     val line by produceState(emptyList<LinePoint>(), accepted) { value = withContext(Dispatchers.Default) { trackLine(accepted, gapMs) } }
     LaunchedEffect(map) { map.onGesture = { follow = false } }
     LaunchedEffect(map, line, bySpeed) {
         map.track(withContext(Dispatchers.Default) {
-            trackGeoJson(line, if (bySpeed) colorBySpeed(line) else colorByKind(line, segments, RUN_COLOR, OTHER_COLOR))
-        })
+            trackGeoJson(line, if (bySpeed) colorBySpeed(line) else {
+                val parts = if (live) app.pistes.withLiftsDown(segments, accepted) else segments
+                colorByLevel(levels(line, parts, app.pistes), LEVEL_COLORS, LIFT_COLOR)
+            })
+        }, light = !bySpeed)
     }
     if (live) LaunchedEffect(map, accepted, follow) { accepted.lastOrNull()?.let { map.position(it, follow) } }
     else LaunchedEffect(map, accepted) { boundsOf(accepted)?.let(map::show) }
@@ -254,6 +257,6 @@ private fun TrackPanel(accepted: List<GpsPoint>, segments: List<Segment>, live: 
     }
     MapBox(map, "Mapa s trasou jazdy")
     if (bySpeed) SpeedLegend(line.maxOfOrNull { it.speed } ?: 0.0)
-    else Muted("Modrá je jazda, šedá lanovka alebo presun.")
+    else TrackLegend()
     SpeedChart(line)
 }

@@ -50,6 +50,8 @@ Osobná lyžiarska aplikácia pre slovenské strediská. Komunikácia, UI aj dok
 - Android: ukladajú sa surové body, súhrny sa počítajú. Vzdialenosť až po posune 10 m, inak šum pridával 545 m za 30 min státia.
 - Android: import (`track/Import.kt`, `data/Importer.kt`) má hranicu výpadku 120 s, vlastný záznam 30 s. Samsung pri státí
   body nezapisuje a 30 s by jazdy rozsekalo. Jazdu z importu spozná stĺpec `rides.imported` (databáza verzia 2).
+- Android: farbu trasy určuje `track/Pistes.kt` (Viterbi nad `web/maps`). Neznáma trať je `OFF` (fialová), farbu nehádaj.
+  Lanovka dole = 75 % cesty do 15 m od lana a stála rýchlosť; na skutočných dňoch mala 83 %, jazdy najviac 34 %.
 - Zmena entity v Room = nová verzia a migrácia, uložené jazdy sa nesmú stratiť. Skutočné GPX používateľa nikdy necommituj.
 - „Bergfex nepoužívaj“ platí pre zdroj údajov stredísk; import vlastných súborov z neho si používateľ vyžiadal.
 - Android: MapLibre vo variante `android-sdk-opengl`, základný vyžaduje Vulkan. Mapa je svetlá aj v tmavom režime zámerne.

@@ -114,6 +114,7 @@ pravidlami ako backend (najviac raz za 30 minút, robots.txt, „neznáme“ s d
 
 - Mapa zjazdoviek a lanoviek každého strediska.
 - Záznam jazdy s trasou na mape naživo a s grafom rýchlosti.
+- Trasa má farbu zjazdovky, po ktorej si išiel: modrá, červená, čierna. Lanovka je sivá, jazda mimo známej trate fialová.
 - Prepínač zafarbí trasu podľa rýchlosti: zelená je najpomalšia, červená najrýchlejšia časť jazdy.
 - Celková vzdialenosť a zvlášť vzdialenosť z kopca, prevýšenie, najvyššia rýchlosť, jazdy a lanovky.
 - História, export do GPX a CSV, nahratie starších jázd z Bergfexu a Samsung Health. **Jazdy zostávajú iba v telefóne.**
@@ -166,6 +167,7 @@ Podklad mapy sa sťahuje z OpenFreeMap, ten preto vidí, ktorú oblasť si preze
   odchýlku do 5 %, v skutočnom teréne nebola overená.
 - Import potrebuje body s časom. Pri redšom zázname (bod za 20 s) vychádza prevýšenie s odchýlkou do 8 %.
   Skutočný súbor bol vyskúšaný iba zo Samsung Health; Bergfex, TCX a hromadný export len na umelých súboroch.
+- Farba trasy je odhad podľa polohy a mapy OpenStreetMap. Trať, ktorá v mape chýba (v Jasnej napríklad Obzor), bude fialová.
 - Zjazdovky na mapách sú z OpenStreetMap. Môžu sa líšiť od skutočnosti a neukazujú, ktorá trať je otvorená.
 - Parsery sú dvakrát: v Pythone pre web a MCP, v Kotline pre telefón. Obe verzie testujú tie isté ukážky stránok.
 - Bodovanie je osobný odhad, nie objektívne hodnotenie.
