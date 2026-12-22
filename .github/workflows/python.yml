@@ -1,0 +1,42 @@
+name: Backend a MCP
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
+        package: [backend, mcp]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: constraints.txt
+      - run: pip install -c constraints.txt -e backend -e mcp pytest ruff==0.17.8
+      - run: ruff check ${{ matrix.package }} && ruff format --check ${{ matrix.package }}
+      - run: python -m pytest -q
+        working-directory: ${{ matrix.package }}
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      FIRN_AUTO_REFRESH: "0"
+    steps:
+      - uses: actions/checkout@v7
+      # V CI nesťahujeme živé weby stredísk, preto je obnova vypnutá.
+      - run: |
+          docker compose build
+          docker compose run -d --name firn --service-ports -e FIRN_AUTO_REFRESH=0 backend
+          for i in $(seq 1 20); do curl -sf http://127.0.0.1:8000/health && break; sleep 1; done
+          curl -sf http://127.0.0.1:8000/api/resorts/jasna | grep -q 'ešte nestiahli'
+      - if: always()
+        run: docker logs firn

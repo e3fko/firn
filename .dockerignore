@@ -1,0 +1,5 @@
+**
+!constraints.txt
+!backend/pyproject.toml
+!backend/firn
+**/__pycache__
