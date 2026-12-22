@@ -1,0 +1,37 @@
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+
+# Lokálne dáta a tajomstvá
+data/
+*.sqlite3*
+*.db
+.env
+.env.*
+*.pem
+*.key
+*.jks
+*.keystore
+keystore.properties
+
+# Exporty jázd
+*.gpx
+
+# Android
+.gradle/
+local.properties
+*.apk
+*.aab
+.idea/
+captures/
+
+# Nástroje
+.mcp.json
+.claude/
+.DS_Store
+Thumbs.db

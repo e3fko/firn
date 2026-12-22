@@ -1,0 +1,38 @@
+# Firn
+
+Osobná lyžiarska aplikácia pre slovenské strediská. Komunikácia, UI aj dokumentácia po slovensky.
+
+## Stav
+- [x] Fáza A: backend, MCP, testy
+- [ ] Fáza B: web (PWA)
+- [ ] Fáza C: Android
+
+## Architektúra
+- `backend/firn/resorts/*.py`: jedno stredisko = jeden modul s objektom `RESORT` (URL, stanice, parsery častí).
+- `clean.py` čistí cudzí text, `fetcher.py` sťahuje (allowlist, robots, limity), `store.py` je SQLite,
+  `service.py` spája všetko a určuje zastaranosť, `scoring.py` boduje, `api.py` je FastAPI.
+- `mcp/firn_mcp/server.py` používa priamo `firn.service.Service` a tú istú databázu, nie HTTP API.
+- `firn/testing.py`: falošná sieť pre testy oboch balíkov.
+
+## Príkazy (Windows, z koreňa repozitára)
+- Spustenie: `powershell -ExecutionPolicy Bypass -File start.ps1` alebo `docker compose up --build`
+- Testy: `cd backend; ..\.venv\Scripts\python -m pytest -q`, rovnako v `mcp` (dajú sa pustiť súbežne)
+- Lint: `.venv\Scripts\ruff check backend mcp` a `ruff format backend mcp`
+
+## Pravidlá
+- Nikdy nevymýšľaj hodnotu. Neznámy údaj = `known: false` + `reason`; starý údaj iba v `last_known`.
+- Stav čítaj z textu (`alt`, nápis), nie z čísla ikony. Nerozpoznaný text = `unknown`.
+- Najviac jedno sťahovanie strediska za 30 min (v noci 2 h). Stráži to tabuľka `schedule`; neobchádzaj ju.
+- Rešpektuj robots.txt, neobchádzaj blokovanie. Bergfex nepoužívaj.
+- User-Agent, commity ani súbory nesmú obsahovať osobné údaje. Commity majú GitHub noreply e-mail.
+- Testy nesmú ísť na živé weby. Ukážky HTML sú ručne skrátené.
+- API požiadavka nesmie spustiť sťahovanie (robí to úloha na pozadí); MCP nástroj smie, ak uplynul interval.
+
+## Rozhodnutia
+- Jasná: tabuľky v hlavnej stránke sú prázdne, plní ich skript z `laravel.jasna.sk/api/jasna/...` (HTML).
+  `www.jasna.sk/robots.txt` je 404, `laravel.jasna.sk/robots.txt` nič nezakazuje.
+- Kubínska: čítame slovenské stránky, anglické mali 22. 12. 2026 starší čas aktualizácie.
+- Veľká Rača: bobová dráha je v zozname lanoviek, ale do počtu nepatrí (hlavička 8, riadkov 9).
+- Kálnica: stránka nemá čas aktualizácie, preto `stale: null` (vek neznámy), nie `false`.
+- `stale`: `true` zastarané, `false` čerstvé, `null` nedá sa overiť.
+- MCP SDK 2.x: `MCPServer` (nie `FastMCP`), chyby pre model cez `ToolError`.
