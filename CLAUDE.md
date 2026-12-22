@@ -6,6 +6,15 @@ Osobná lyžiarska aplikácia pre slovenské strediská. Komunikácia, UI aj dok
 - [x] Fáza A: backend, MCP, testy
 - [x] Fáza B: web (PWA)
 - [x] Fáza C: Android
+- [x] Android bez servera, mapy stredísk, záznam s mapou a grafom rýchlosti
+- [x] Import GPX (overené na skutočných súboroch zo Samsung Health a Bergfexu), TCX, Samsung JSON/ZIP (iba umelé súbory)
+- [x] Farba trasy podľa zjazdovky, letecká mapa, vynechanie presunov po ceste. Posledná verzia: 0.5.2 (22. 12. 2026)
+
+Neoverené: živý záznam na svahu, hromadný export Samsung Health, zdieľanie súboru do Firnu z inej aplikácie,
+satelit počas živého záznamu, vynechanie presunu mimo Jasnej.
+
+Otvorené: trať Obzor (Jasná) chýba v OSM; návod na export z Bergfexu v `ui/Import.kt` je iba všeobecný;
+prenos jázd medzi zariadeniami a záloha nie sú, ide to iba cez GPX.
 
 ## Architektúra
 - `backend/firn/resorts/*.py`: jedno stredisko = jeden modul s objektom `RESORT` (URL, stanice, parsery častí).
@@ -27,6 +36,12 @@ Osobná lyžiarska aplikácia pre slovenské strediská. Komunikácia, UI aj dok
 - Testy webu: `pip install playwright`, `FIRN_BROWSER` = cesta k Brave/Chrome, `pytest tests/test_web.py`
 - Android: `cd android; .\gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug`
 - Lint: `.venv\Scripts\ruff check backend mcp` a `ruff format backend mcp`
+
+## Postup pri zmene Androidu
+1. Zvýš `versionCode` aj `versionName` v `android/app/build.gradle.kts`.
+2. Testy, lint, debug APK. Pred inštaláciou over, že nebeží záznam (`dumpsys activity services sk.firn.app`, `isForeground=true`).
+3. `adb install -r` (nikdy neodinštaluj, zmazali by sa jazdy), pozri to na zariadení.
+4. Skontroluj, či v commite nie sú osobné údaje, commit, push, počkaj na GitHub Actions. Potom `gradlew --stop`.
 
 ## Pravidlá
 - Nikdy nevymýšľaj hodnotu. Neznámy údaj = `known: false` + `reason`; starý údaj iba v `last_known`.
