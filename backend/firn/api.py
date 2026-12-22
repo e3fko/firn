@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import mimetypes
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -11,12 +12,19 @@ from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Path, Query, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from . import __doc__ as about
+from .config import web_dir
 from .service import Service, UnknownResort
 
 log = logging.getLogger("firn")
 CHECK_EVERY = 60  # sekúnd; skutočný interval stráži databáza
+
+CSP = "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+# Windows berie typy z registrov, kde býva .js zapísané zle.
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 ResortId = Annotated[str, Path(pattern=r"^[a-z0-9-]{1,40}$", description="ID strediska, napr. jasna")]
 
@@ -56,6 +64,16 @@ def create_app(service: Service | None = None, *, auto_refresh: bool | None = No
     async def unknown(_: Request, __: UnknownResort):
         return JSONResponse({"detail": "Stredisko neexistuje"}, status_code=404)
 
+    @app.middleware("http")
+    async def headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers.setdefault("Cache-Control", "no-cache")
+        if request.url.path not in ("/docs", "/redoc"):  # tie si načítavajú knižnicu z CDN
+            response.headers["Content-Security-Policy"] = CSP
+        return response
+
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
@@ -81,4 +99,6 @@ def create_app(service: Service | None = None, *, auto_refresh: bool | None = No
     def forecast(resort_id: ResortId, svc: Svc) -> dict[str, Any]:
         return svc.forecast(resort_id)
 
+    if web_dir().is_dir():
+        app.mount("/", StaticFiles(directory=web_dir(), html=True), name="web")
     return app

@@ -27,6 +27,10 @@ def db_path() -> Path:
     return Path(os.environ.get("FIRN_DB", default))
 
 
+def web_dir() -> Path:
+    return Path(os.environ.get("FIRN_WEB", Path(__file__).resolve().parents[2] / "web"))
+
+
 def fetch_interval(now: datetime) -> timedelta:
     """Cez deň 30 minút, v noci (21:00–6:00) 2 hodiny."""
     hour = now.astimezone(TZ).hour

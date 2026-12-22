@@ -58,3 +58,13 @@ def test_store_treats_sql_as_text(service):
     assert service.store.latest(evil, evil) is None
     service.store.add(evil, service.now(), {evil: {"known": True, "a": evil}})
     assert service.store.latest(evil, evil)[1]["a"] == evil
+
+
+def test_web_is_served_with_safe_headers(client):
+    page = client.get("/")
+    assert page.status_code == 200 and "<title>Firn</title>" in page.text
+    assert "default-src 'self'" in page.headers["content-security-policy"]
+    assert client.get("/app.js").headers["content-type"].startswith("text/javascript")
+    assert client.get("/manifest.webmanifest").headers["content-type"].startswith("application/manifest+json")
+    assert client.get("/..%2f..%2fREADME.md").status_code == 404
+    assert client.get("/api/neexistuje").status_code == 404

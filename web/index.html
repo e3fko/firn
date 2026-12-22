@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Firn</title>
+<meta name="description" content="Stav slovenských lyžiarskych stredísk: lanovky, trate, sneh a predpoveď.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#12303a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Prejsť na obsah</a>
+<header class="top">
+  <a class="brand" href="#/"><img src="icons/icon.svg" alt="" width="28" height="28">Firn</a>
+  <button id="theme" type="button"></button>
+</header>
+<p id="banner" class="banner" role="status" hidden></p>
+<main id="main" tabindex="-1"><p class="muted">Načítavam…</p></main>
+<footer>
+  <p>Osobný projekt, nie je spojený so strediskami. Pred cestou si stav over na webe strediska.</p>
+  <p>Predpoveď: <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a>
+    (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).
+    Súradnice: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.</p>
+</footer>
+<noscript>Stránka potrebuje JavaScript.</noscript>
+</body>
+</html>

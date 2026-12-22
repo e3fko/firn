@@ -1,0 +1,17 @@
+{
+  "name": "Firn – slovenské strediská",
+  "short_name": "Firn",
+  "lang": "sk",
+  "description": "Lanovky, trate, sneh a predpoveď slovenských stredísk",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#12303a",
+  "theme_color": "#12303a",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
