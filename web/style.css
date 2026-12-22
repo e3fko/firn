@@ -58,3 +58,15 @@ tbody th { font-weight: 600; }
 .piste { display: inline-block; min-width: 2.4em; text-align: center; font-weight: 700; border: 2px solid currentColor; border-radius: 999px; padding: 0 6px; margin-right: 8px; white-space: nowrap; }
 .easy { color: var(--easy); } .medium { color: var(--medium); } .hard { color: var(--hard); }
 @media (max-width: 599px) { .wide { display: none; } th, td { padding: 9px 8px; } }
+
+/* Mapa strediska z OpenStreetMap */
+.map { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.map svg { display: block; width: 100%; height: auto; max-height: 75vh; }
+.map path { fill: none; stroke: currentColor; stroke-width: 2.5px; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.map path.area { fill: currentColor; fill-opacity: .2; stroke-width: 1px; }
+.map path.lift { stroke-dasharray: 7 4; stroke-linecap: butt; stroke-width: 2px; }
+.map path:hover { stroke-width: 5px; }
+.map .easy { color: var(--easy); } .map .medium { color: var(--medium); } .map .hard { color: var(--hard); } .map .other, .map .lift { color: var(--muted); }
+.map figcaption { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; }
+.key::before { content: ""; display: inline-block; width: 18px; border-top: 3px solid; vertical-align: middle; margin-right: 6px; }
+.key.lift::before { border-top-style: dashed; }

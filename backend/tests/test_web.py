@@ -169,3 +169,18 @@ def test_unknown_section_shows_reason_and_last_known(page, server):
         }"""
     )
     assert result == ["unverified", "fresh", "stale", "stale", "neznáme: HTTP 500", "–", "0 cm", "0"]
+
+
+def test_resort_map_is_drawn_and_optional(page, server):
+    page.goto(f"{server.url}/#/jasna")
+    playwright.expect(page.locator(".map svg path.lift").first).to_be_attached()
+    assert page.locator(".map svg path.slope").count() > 10
+    box = page.locator(".map svg").bounding_box()
+    assert box["width"] > 250 and box["height"] > 100
+    # Bez mapy musí zvyšok stránky fungovať.
+    # Na úrovni kontextu: požiadavku môže poslať service worker, nie stránka.
+    page.context.route("**/maps/*.geojson", lambda route: route.fulfill(status=404))
+    page.goto(f"{server.url}/#/kalnica")
+    playwright.expect(page.locator("h1")).to_have_text(RESORTS["kalnica"].name)
+    playwright.expect(page.locator("main")).to_contain_text("Lanovky a vleky")
+    assert page.locator(".map").count() == 0

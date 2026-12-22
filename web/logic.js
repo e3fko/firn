@@ -68,3 +68,22 @@ const WEATHER = [
 export function weatherText(code) {
   return WEATHER.find(([codes]) => codes.includes(code))?.[1] ?? "neznáme";
 }
+
+/** GeoJSON na cesty pre SVG. Poludníky sa smerom na sever zbiehajú, preto sa šírka násobí kosínusom. */
+export function mapPaths(geojson, width = 1000) {
+  const lines = geojson.features.map((f) => (f.geometry.type === "Polygon" ? f.geometry.coordinates[0] : f.geometry.coordinates));
+  const all = lines.flat();
+  const range = (i) => all.reduce(([lo, hi], p) => [Math.min(lo, p[i]), Math.max(hi, p[i])], [Infinity, -Infinity]);
+  const [west, east] = range(0);
+  const [south, north] = range(1);
+  const shrink = Math.cos((((south + north) / 2) * Math.PI) / 180);
+  const pad = 20;
+  const scale = (width - 2 * pad) / Math.max((east - west) * shrink, 1e-6);
+  const at = ([lon, lat]) => `${(pad + (lon - west) * shrink * scale).toFixed(1)} ${(pad + (north - lat) * scale).toFixed(1)}`;
+  return {
+    width, height: Math.round((north - south) * scale + 2 * pad),
+    paths: geojson.features.map((f, i) => ({
+      ...f.properties, d: `M${lines[i].map(at).join("L")}${f.geometry.type === "Polygon" ? "Z" : ""}`,
+    })),
+  };
+}

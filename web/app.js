@@ -1,4 +1,4 @@
-import { ageText, ago, degrees, ratio, snowRange, value, weatherText, when, worst } from "./logic.js";
+import { ageText, ago, degrees, mapPaths, ratio, snowRange, value, weatherText, when, worst } from "./logic.js";
 
 const main = document.getElementById("main");
 const banner = document.getElementById("banner");
@@ -132,7 +132,7 @@ function forecastPart(f) {
 
 async function detail(id) {
   const path = `/${encodeURIComponent(id)}`;
-  const [r, forecast] = await Promise.all([api(path), api(`${path}/forecast`).catch(() => null)]);
+  const [r, forecast, map] = await Promise.all([api(path), api(`${path}/forecast`).catch(() => null), mapPart(id)]);
   const s = r.sections;
   const status = s.status.data;
   const weather = s.weather.known ? `${value(s.weather.data.temperature_c)} °C` : "neznáme";
@@ -142,7 +142,36 @@ async function detail(id) {
       .map(([k, v]) => h("div", {}, h("dt", {}, k), h("dd", {}, v)))),
     age("status", s.status), status?.hours ? h("p", {}, `Prevádzkový čas podľa strediska: ${status.hours}`) : null,
     status?.notice ? h("div", { class: "note" }, h("p", { class: "small muted" }, "Oznam strediska"), h("p", {}, status.notice)) : null,
-    ...slopes(s), ...lifts(s.lifts), ...forecastPart(forecast)];
+    ...map, ...slopes(s), ...lifts(s.lifts), ...forecastPart(forecast)];
+}
+
+const LEVEL = { novice: "easy", easy: "easy", intermediate: "medium", advanced: "hard", expert: "hard" };
+const LEGEND = [["easy", "ľahká"], ["medium", "stredná"], ["hard", "ťažká"], ["other", "neznáma"], ["lift", "lanovka"]];
+
+function svg(tag, attrs, ...children) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [key, val] of Object.entries(attrs)) node.setAttribute(key, val);
+  node.append(...children);
+  return node;
+}
+
+const maps = new Map();
+async function mapPart(id) {
+  try {
+    if (!maps.has(id)) {
+      const response = await fetch(`maps/${encodeURIComponent(id)}.geojson`, { signal: AbortSignal.timeout(10000) });
+      if (!response.ok) return [];
+      maps.set(id, mapPaths(await response.json()));
+    }
+  } catch { return []; } // mapa je doplnok, stránka funguje aj bez nej
+  const { width, height, paths } = maps.get(id);
+  const order = { area: 0, slope: 1, lift: 2 };
+  const shapes = [...paths].sort((a, b) => order[a.kind] - order[b.kind]).map((p) =>
+    svg("path", { d: p.d, class: p.kind === "lift" ? "lift" : `${p.kind} ${LEVEL[p.difficulty] ?? "other"}` }, svg("title", {}, p.name ?? (p.kind === "lift" ? "lanovka" : "zjazdovka"))));
+  return [h("h2", {}, "Mapa"), h("figure", { class: "map" },
+    svg("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Mapa zjazdoviek a lanoviek" }, ...shapes),
+    h("figcaption", { class: "small" }, LEGEND.map(([cls, text]) => h("span", { class: `key ${cls}` }, text)),
+      h("span", { class: "muted" }, "Sever je hore. © ", h("a", { href: "https://www.openstreetmap.org/copyright", rel: "noreferrer" }, "OpenStreetMap"))))];
 }
 
 let turn = 0;
