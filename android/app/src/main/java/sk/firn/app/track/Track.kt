@@ -56,7 +56,8 @@ data class Summary(
  * 1. Zahodí nepresné body a skoky, ktoré by znamenali nereálnu rýchlosť.
  * 2. Vzdialenosť pripočíta až po posune väčšom než šum, takže státie nepridáva metre.
  * 3. Výšku vyhladí a smer zmení až po [TURN_M] metroch, takže vlnky netvoria falošné jazdy.
- * 4. Výpadok signálu rozdelí záznam. Čo sa dialo medzitým, nevieme, preto to nepočítame.
+ * 4. Keď prijímač hlási nulovú rýchlosť, posun polohy a výšky je len usadzovanie GPS a nepočíta sa.
+ * 5. Výpadok signálu rozdelí záznam. Čo sa dialo medzitým, nevieme, preto to nepočítame.
  */
 class TrackAnalyzer {
     private data class Mark(val timeMs: Long, val distance: Double, val altitude: Double)
@@ -74,6 +75,9 @@ class TrackAnalyzer {
 
     private var altitude: Double? = null
     private var altitudeMs = 0L
+    private var climbRate = 0.0
+    private var offset = 0.0 // rozdiel medzi počítanou a surovou výškou, nazbieraný počas státia
+    private var resting: Double? = null
     private var direction = 0 // -1 dole, 1 hore, 0 zatiaľ nevieme
     private var low: Mark? = null
     private var high: Mark? = null
@@ -124,6 +128,9 @@ class TrackAnalyzer {
         gapMs += dt
         anchor = null
         altitude = null
+        climbRate = 0.0
+        offset = 0.0
+        resting = null
         direction = 0
         low = null
         high = null
@@ -133,7 +140,7 @@ class TrackAnalyzer {
 
     private fun move(p: GpsPoint) {
         val from = anchor
-        if (from == null) {
+        if (from == null || p.standing) {
             anchor = p
             return
         }
@@ -160,10 +167,28 @@ class TrackAnalyzer {
     }
 
     private fun climb(p: GpsPoint) {
-        val raw = p.altitude ?: return
+        val measured = p.altitude ?: return
         val before = altitude
+        if (before != null && p.standing) {
+            // Výška stojí; pamätáme si iba, o koľko sa medzitým posunulo meranie.
+            val average = resting ?: measured
+            val level = average + (measured - average) * (1 - exp(-(p.timeMs - altitudeMs) / SMOOTH_MS))
+            resting = level
+            offset = before - level
+            climbRate = 0.0
+            altitudeMs = p.timeMs
+            return
+        }
+        resting = null
+        val raw = measured + offset
+        // Filter odhaduje výšku aj rýchlosť stúpania. Obyčajný priemer by pri zjazde meškal o desiatky metrov.
         val smooth = if (before == null) raw else {
-            before + (raw - before) * (1 - exp(-(p.timeMs - altitudeMs) / SMOOTH_MS))
+            val dt = (p.timeMs - altitudeMs) / 1000.0
+            val keep = exp(-dt * 1000 / SMOOTH_MS)
+            val predicted = before + climbRate * dt
+            val error = raw - predicted
+            climbRate += (1 - keep).pow(2) * error / dt
+            predicted + (1 - keep * keep) * error
         }
         altitude = smooth
         altitudeMs = p.timeMs
@@ -206,12 +231,15 @@ class TrackAnalyzer {
         return Segment(kind, from.timeMs, to.timeMs, length, abs(to.altitude - from.altitude), segmentSpeed)
     }
 
+    private val GpsPoint.standing: Boolean get() = speed != null && speed < STANDING_SPEED
+
     companion object {
+        const val STANDING_SPEED = 0.5f // m/s
         const val MAX_ACCURACY_M = 25f
         const val MAX_SPEED = 45.0 // m/s, 162 km/h
         const val MIN_MOVE_M = 10.0
         const val GAP_MS = 30_000L
-        const val SMOOTH_MS = 8_000.0
+        const val SMOOTH_MS = 7_000.0
         const val TURN_M = 15.0
         const val LIFT_MIN_SPEED = 1.2 // m/s; pešo do kopca je to pomalšie
 

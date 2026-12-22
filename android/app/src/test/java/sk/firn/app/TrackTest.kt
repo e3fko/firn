@@ -62,11 +62,37 @@ class TrackTest {
         }
     }
 
+    /** Hrot bez prestávky a koniec záznamu uprostred svahu: vyhladenie nesmie zjesť metre. */
+    @Test fun recordingEndedMidSlopeKeepsTheDescent() {
+        for (seed in 1L..20L) {
+            val s = Course(seed, 1.0, 2.0).go(60, 10.0, 180.0).go(60, 10.0, -180.0).summary()
+            assertEquals("seed $seed", listOf(Kind.LIFT, Kind.RUN), s.segments.map { it.kind })
+            assertEquals("seed $seed", 180.0, s.descentM, 14.0) // do 8 %
+        }
+    }
+
     @Test fun standingStillAddsAlmostNothing() {
-        val s = Course(noiseM = 1.5, altNoise = 4.0).go(1800, 0.0, 0.0).summary()
-        assertTrue("prešlo ${s.distanceM} m", s.distanceM < 100)
-        assertEquals(0, s.segments.size)
-        assertEquals(0.0, s.descentM, 0.0)
+        for (withSpeed in listOf(true, false)) {
+            val s = Course(noiseM = 1.5, altNoise = 4.0).go(1800, 0.0, 0.0, withSpeed).summary()
+            assertTrue("prešlo ${s.distanceM} m", s.distanceM < if (withSpeed) 0.1 else 100.0)
+            assertEquals(0, s.segments.size)
+            assertEquals(0.0, s.descentM, 0.0)
+        }
+    }
+
+    /** Zistené na skutočnom tablete: po štarte GPS klesne výška o 50 m a poloha skočí, hoci zariadenie leží. */
+    @Test fun gpsSettlingWhileLyingStillIsNotARun() {
+        val c = Course().go(60, 0.0, 0.0)
+        val drift = listOf(50.0, 55.0, 14.0, 12.0, 9.0, 9.0, 10.0, 6.0, 4.0, 2.0, 1.0)
+        for ((i, up) in drift.withIndex()) {
+            c.points[i] = c.points[i].copy(altitude = 1000 + up, lat = c.points[i].lat + (if (i % 3 == 0) 20 else -10) / 111_195.0)
+        }
+        val still = c.summary()
+        assertEquals(0, still.segments.size)
+        assertEquals(0.0, still.distanceM, 0.0)
+        val ride = c.go(60, 10.0, -180.0).summary()
+        assertEquals(listOf(Kind.RUN), ride.segments.map { it.kind })
+        assertEquals(180.0, ride.descentM, 9.0)
     }
 
     @Test fun jumpAndInaccurateFixAreRejected() {

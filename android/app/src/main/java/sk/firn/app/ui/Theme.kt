@@ -11,13 +11,13 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 private val Light = lightColorScheme(
-    primary = Color(0xFF0B5C74), onPrimary = Color.White, background = Color(0xFFEEF3F4), onBackground = Color(0xFF12262E),
+    primary = Color(0xFF0B5C74), secondary = Color(0xFF0B5C74), onPrimary = Color.White, background = Color(0xFFEEF3F4), onBackground = Color(0xFF12262E),
     surface = Color(0xFFEEF3F4), onSurface = Color(0xFF12262E), onSurfaceVariant = Color(0xFF53676F),
     surfaceContainer = Color.White, secondaryContainer = Color(0xFFD3E6EC), onSecondaryContainer = Color(0xFF12262E),
     outlineVariant = Color(0xFFCFDADD), error = Color(0xFFA3262A),
 )
 private val Dark = darkColorScheme(
-    primary = Color(0xFF7CC8DE), onPrimary = Color(0xFF0C181D), background = Color(0xFF0C181D), onBackground = Color(0xFFE6EFF1),
+    primary = Color(0xFF7CC8DE), secondary = Color(0xFF7CC8DE), onPrimary = Color(0xFF0C181D), background = Color(0xFF0C181D), onBackground = Color(0xFFE6EFF1),
     surface = Color(0xFF0C181D), onSurface = Color(0xFFE6EFF1), onSurfaceVariant = Color(0xFF9DB2B9),
     surfaceContainer = Color(0xFF14252C), secondaryContainer = Color(0xFF24424E), onSecondaryContainer = Color(0xFFE6EFF1),
     outlineVariant = Color(0xFF2A4049), error = Color(0xFFFF9A94),
