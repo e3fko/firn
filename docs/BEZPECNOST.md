@@ -50,7 +50,10 @@ Overené v zostavených APK a na tablete s Androidom 16:
 - Aplikácia nežiada polohu na pozadí. Poloha sa číta iba počas záznamu, ktorý spúšťa tlačidlo a sprevádza notifikácia.
 - Po zmazaní jázd v aplikácii ostalo v databáze 0 jázd aj 0 bodov GPS.
 
-Podľa kódu, bez samostatnej skúšky: trasa sa nikam neposiela a záloha je vypnutá. Sieť sa používa na weby stredísk,
+- Import (`ImportTest.kt`): súbor s DOCTYPE a externou entitou sa odmietne, poškodený alebo cudzí súbor vypíše dôvod.
+  Na tablete import nežiadal žiadne nové povolenie, prístup je iba k vybranému súboru alebo priečinku.
+
+Podľa kódu, bez samostatnej skúšky: import má limit 200 MB a 500 000 bodov na súbor. Trasa sa nikam neposiela a záloha je vypnutá. Sieť sa používa na weby stredísk,
 Open-Meteo a podklad mapy z OpenFreeMap. **OpenFreeMap vidí IP adresu a oblasť, ktorú si na mape prezeráš.**
 Exportovaný súbor GPX alebo CSV obsahuje presnú polohu, preto si rozmysli, komu ho dáš.
 

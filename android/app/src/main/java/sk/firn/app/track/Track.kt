@@ -59,7 +59,7 @@ data class Summary(
  * 4. Keď prijímač hlási nulovú rýchlosť, posun polohy a výšky je len usadzovanie GPS a nepočíta sa.
  * 5. Výpadok signálu rozdelí záznam. Čo sa dialo medzitým, nevieme, preto to nepočítame.
  */
-class TrackAnalyzer {
+class TrackAnalyzer(private val gapMs: Long = GAP_MS) {
     private data class Mark(val timeMs: Long, val distance: Double, val altitude: Double)
 
     private val done = mutableListOf<Segment>()
@@ -69,7 +69,8 @@ class TrackAnalyzer {
     private var distance = 0.0
     private var maxSpeed = 0.0
     private var gaps = 0
-    private var gapMs = 0L
+    private var lostMs = 0L
+    private val positions = SpeedFromPosition()
     private var rejected = 0
     private var accepted = 0
 
@@ -93,7 +94,7 @@ class TrackAnalyzer {
         if (!usable) return reject()
         if (previous != null) {
             val dt = p.timeMs - previous.timeMs
-            if (dt > GAP_MS) {
+            if (dt > gapMs) {
                 breakTrack(dt)
             } else if (distanceM(previous, p) / (dt / 1000.0) > MAX_SPEED) {
                 return reject()
@@ -102,7 +103,7 @@ class TrackAnalyzer {
         accepted++
         startMs = startMs ?: p.timeMs
         move(p)
-        speed(p, previous?.takeIf { p.timeMs - it.timeMs <= GAP_MS })
+        speed(p)
         climb(p)
         last = p
         return true
@@ -113,7 +114,7 @@ class TrackAnalyzer {
         val runs = segments.filter { it.kind == Kind.RUN }
         return Summary(
             startMs, last?.timeMs, distance, runs.sumOf { it.distanceM }, runs.sumOf { it.verticalM },
-            maxSpeed, segments, gaps, gapMs, rejected, accepted,
+            maxSpeed, segments, gaps, lostMs, rejected, accepted,
         )
     }
 
@@ -125,7 +126,8 @@ class TrackAnalyzer {
     private fun breakTrack(dt: Long) {
         openSegment()?.let(done::add)
         gaps++
-        gapMs += dt
+        lostMs += dt
+        positions.reset()
         anchor = null
         altitude = null
         climbRate = 0.0
@@ -152,10 +154,9 @@ class TrackAnalyzer {
     }
 
     /** Medián troch hodnôt: jeden chybný bod nespraví rekord. */
-    private fun speed(p: GpsPoint, previous: GpsPoint?) {
-        val v = p.speed?.toDouble()
-            ?: previous?.let { distanceM(it, p) / ((p.timeMs - it.timeMs) / 1000.0) }
-            ?: return
+    private fun speed(p: GpsPoint) {
+        val moved = positions.at(p)
+        val v = p.speed?.toDouble() ?: moved ?: return
         if (v !in 0.0..MAX_SPEED) return
         speeds.addLast(v)
         if (speeds.size > 3) speeds.removeFirst()
@@ -246,9 +247,22 @@ class TrackAnalyzer {
         const val TURN_M = 15.0
         const val LIFT_MIN_SPEED = 1.2 // m/s; pešo do kopca je to pomalšie
 
-        fun analyze(points: Iterable<GpsPoint>): Summary =
-            TrackAnalyzer().apply { points.forEach(::add) }.summary()
+        fun analyze(points: Iterable<GpsPoint>, gapMs: Long = GAP_MS): Summary =
+            TrackAnalyzer(gapMs).apply { points.forEach(::add) }.summary()
     }
+}
+
+/** Keď zdroj rýchlosť neuvádza: posun za posledné 4 sekundy. Medzi susednými bodmi by prevládol šum polohy. */
+class SpeedFromPosition {
+    private val recent = ArrayDeque<GpsPoint>()
+    fun reset() = recent.clear()
+    fun at(p: GpsPoint): Double? {
+        while (recent.size > 1 && p.timeMs - recent[1].timeMs >= WINDOW_MS) recent.removeFirst()
+        val from = recent.firstOrNull()
+        recent.addLast(p)
+        return from?.let { distanceM(it, p) / ((p.timeMs - it.timeMs) / 1000.0) }
+    }
+    private companion object { const val WINDOW_MS = 4_000L }
 }
 
 /** Vzdialenosť po povrchu Zeme (haversine). */

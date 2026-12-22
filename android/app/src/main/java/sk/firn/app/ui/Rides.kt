@@ -44,6 +44,7 @@ import sk.firn.app.firn
 import sk.firn.app.record.RecordingService
 import sk.firn.app.record.Signal
 import sk.firn.app.track.GpsPoint
+import sk.firn.app.track.IMPORT_GAP_MS
 import sk.firn.app.track.Kind
 import sk.firn.app.track.LinePoint
 import sk.firn.app.track.Segment
@@ -128,11 +129,14 @@ private fun Stats(s: Summary, durationMs: Long) = Facts(
 
 @Composable
 fun HistoryScreen(open: (Long) -> Unit) {
+    val importing by LocalContext.current.firn.importer.state.collectAsStateWithLifecycle()
+    importing?.let { ImportScreen(it); return }
     val rides by LocalContext.current.firn.dao.rides().collectAsStateWithLifecycle(null)
     Page {
         item { Title("História") }
+        item { ImportPanel() }
         val list = rides
-        if (list != null && list.isEmpty()) item { Muted("Zatiaľ tu nie je žiadna jazda. Spusti ju na karte Záznam.") }
+        if (list != null && list.isEmpty()) item { Muted("Zatiaľ tu nie je žiadna jazda. Spusti ju na karte Záznam alebo ju nahraj zo súboru.") }
         items(list.orEmpty(), key = { it.id }) { ride ->
             Panel({ open(ride.id) }) {
                 Text(dateTime(ride.startedAt), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -146,8 +150,11 @@ fun HistoryScreen(open: (Long) -> Unit) {
 @Composable
 private fun Notes(ride: Ride) {
     if (ride.interrupted) Muted("Záznam sa prerušil, uložené je všetko do posledného bodu", LocalStatus.current.warning)
+    ride.imported?.let { Muted("Nahraté: $it") }
     if (ride.simulated) Muted("Umelá jazda (iba debug)")
 }
+
+private val Ride.gapMs get() = if (imported == null) TrackAnalyzer.GAP_MS else IMPORT_GAP_MS
 
 private class RideData(val ride: Ride, val points: List<GpsPoint>, val accepted: List<GpsPoint>, val summary: Summary)
 
@@ -161,7 +168,8 @@ fun RideScreen(id: Long, close: () -> Unit) {
         value = withContext(Dispatchers.Default) {
             val ride = dao.ride(id) ?: return@withContext null
             val points = dao.points(id).map { it.toPoint() }
-            RideData(ride, points, acceptedPoints(points), TrackAnalyzer.analyze(points))
+            val gap = ride.gapMs
+            RideData(ride, points, acceptedPoints(points, gap), TrackAnalyzer.analyze(points, gap))
         }
     }
 
@@ -188,7 +196,7 @@ fun RideScreen(id: Long, close: () -> Unit) {
         val s = d.summary
         item { Title(dateTime(d.ride.startedAt)); Notes(d.ride) }
         item { Panel { Stats(s, (d.ride.endedAt ?: d.ride.startedAt) - d.ride.startedAt) } }
-        if (s.accepted > 1) item { Panel { TrackPanel(d.accepted, s.segments, live = false) } }
+        if (s.accepted > 1) item { Panel { TrackPanel(d.accepted, s.segments, live = false, d.ride.gapMs) } }
         item {
             Muted("Bodov GPS: ${s.accepted}, zahodených ako šum: ${s.rejected}")
             if (s.gaps > 0) Muted("Bez signálu: ${s.gaps}×, spolu ${duration(s.gapMs)}. Tento čas sa do vzdialenosti nepočíta.", LocalStatus.current.warning)
@@ -226,11 +234,11 @@ private const val OTHER_COLOR = "#b8c4c9"
 
 /** Mapa trasy s prepínačom farieb a graf rýchlosti. Pri zázname sleduje polohu, pri uloženej jazde ukáže celú trasu. */
 @Composable
-private fun TrackPanel(accepted: List<GpsPoint>, segments: List<Segment>, live: Boolean) {
+private fun TrackPanel(accepted: List<GpsPoint>, segments: List<Segment>, live: Boolean, gapMs: Long = TrackAnalyzer.GAP_MS) {
     var bySpeed by rememberSaveable { mutableStateOf(false) }
     var follow by rememberSaveable { mutableStateOf(true) }
     val map = rememberMap()
-    val line by produceState(emptyList<LinePoint>(), accepted) { value = withContext(Dispatchers.Default) { trackLine(accepted) } }
+    val line by produceState(emptyList<LinePoint>(), accepted) { value = withContext(Dispatchers.Default) { trackLine(accepted, gapMs) } }
     LaunchedEffect(map) { map.onGesture = { follow = false } }
     LaunchedEffect(map, line, bySpeed) {
         map.track(withContext(Dispatchers.Default) {

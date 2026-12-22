@@ -1,5 +1,7 @@
 package sk.firn.app
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -13,12 +15,16 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.core.content.IntentCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import sk.firn.app.ui.FirnTheme
 import sk.firn.app.ui.HistoryScreen
 import sk.firn.app.ui.Muted
@@ -44,7 +50,24 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // Umelá jazda: adb shell am start -n sk.firn.app/.MainActivity --ez simulate true (iba debug)
         val simulate = BuildConfig.DEBUG && intent.getBooleanExtra("simulate", false)
+        if (savedInstanceState == null) receive(intent)
         setContent { FirnTheme { Root(simulate) } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        receive(intent)
+    }
+
+    /** Súbor zdieľaný z inej aplikácie, napríklad GPX z Bergfexu. */
+    private fun receive(intent: Intent) {
+        val uris = when (intent.action) {
+            Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+            Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+            Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+            else -> return
+        }
+        if (uris.isNotEmpty()) firn.importer.files(uris)
     }
 }
 
@@ -53,6 +76,8 @@ private fun Root(simulate: Boolean) {
     var tab by rememberSaveable { mutableStateOf(if (simulate) Tab.RECORD else Tab.RESORTS) }
     var resort by rememberSaveable { mutableStateOf<String?>(null) }
     var ride by rememberSaveable { mutableStateOf<Long?>(null) }
+    val importing by LocalContext.current.firn.importer.state.collectAsStateWithLifecycle()
+    LaunchedEffect(importing != null) { if (importing != null) { tab = Tab.HISTORY; ride = null } }
     BackHandler(tab != Tab.RESORTS || resort != null) {
         when {
             tab == Tab.RESORTS -> resort = null

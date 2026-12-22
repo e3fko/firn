@@ -116,11 +116,22 @@ pravidlami ako backend (najviac raz za 30 minút, robots.txt, „neznáme“ s d
 - Záznam jazdy s trasou na mape naživo a s grafom rýchlosti.
 - Prepínač zafarbí trasu podľa rýchlosti: zelená je najpomalšia, červená najrýchlejšia časť jazdy.
 - Celková vzdialenosť a zvlášť vzdialenosť z kopca, prevýšenie, najvyššia rýchlosť, jazdy a lanovky.
-- História, export do GPX a CSV. **Jazdy zostávajú iba v telefóne.**
+- História, export do GPX a CSV, nahratie starších jázd z Bergfexu a Samsung Health. **Jazdy zostávajú iba v telefóne.**
 
 | Mapa strediska | Jazda podľa rýchlosti (umelá) | Graf rýchlosti (umelá jazda) |
 |---|---|---|
 | ![Mapa Kubínskej hole](docs/img/android-mapa.png) | ![Trasa zafarbená podľa rýchlosti](docs/img/android-jazda.png) | ![Graf rýchlosti](docs/img/android-graf.png) |
+
+### Staršie jazdy z iných aplikácií
+
+Karta **História**, tlačidlo **Vybrať súbory** alebo **Vybrať priečinok**. Súbor GPX sa dá do Firnu aj zdieľať.
+
+- **Bergfex:** pri zaznamenanej aktivite zdieľaj GPX (ponuka s tromi bodkami).
+- **Samsung Health, jedna jazda:** pri cvičení export do GPX (ponuka s tromi bodkami).
+- **Samsung Health, všetko naraz:** Nastavenia, Stiahnuť osobné údaje, potom vo Firne vyber stiahnutý priečinok.
+
+Názvy v ponukách sa líšia podľa verzie. Typ cvičenia nevadí, lyžovanie uložené ako bicykel Firn spozná podľa lanoviek.
+Pred uložením ukáže zoznam na výber a upozorní na deň, ktorý už máš. Číta GPX, TCX, trasy Samsung Health (JSON) a ZIP.
 
 Treba JDK 17, Android SDK a zariadenie s Androidom 8 alebo novším so zapnutým ladením cez USB:
 
@@ -153,6 +164,8 @@ Podklad mapy sa sťahuje z OpenFreeMap, ten preto vidí, ktorú oblasť si preze
 - Stav na zajtra nikto nepozná: porovnanie používa posledný známy stav a predpoveď.
 - Android rozlišuje jazdu a lanovku podľa výšky z GPS, rovnú lanovku nespozná. Vzdialenosť má na umelej trase so šumom
   odchýlku do 5 %, v skutočnom teréne nebola overená.
+- Import potrebuje body s časom. Pri redšom zázname (bod za 20 s) vychádza prevýšenie s odchýlkou do 8 %.
+  Skutočný súbor bol vyskúšaný iba zo Samsung Health; Bergfex, TCX a hromadný export len na umelých súboroch.
 - Zjazdovky na mapách sú z OpenStreetMap. Môžu sa líšiť od skutočnosti a neukazujú, ktorá trať je otvorená.
 - Parsery sú dvakrát: v Pythone pre web a MCP, v Kotline pre telefón. Obe verzie testujú tie isté ukážky stránok.
 - Bodovanie je osobný odhad, nie objektívne hodnotenie.

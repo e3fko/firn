@@ -1,6 +1,7 @@
 package sk.firn.app.data
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
@@ -13,6 +14,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 import sk.firn.app.track.GpsPoint
 
@@ -24,6 +26,8 @@ data class Ride(
     val endedAt: Long? = null,
     @ColumnInfo(defaultValue = "0") val interrupted: Boolean = false,
     @ColumnInfo(defaultValue = "0") val simulated: Boolean = false,
+    /** Názov súboru, z ktorého jazda prišla; null = zaznamenaná v tejto aplikácii. */
+    val imported: String? = null,
 )
 
 @Entity(
@@ -52,6 +56,16 @@ data class SavedResponse(@PrimaryKey val path: String, val body: String, val sav
 interface FirnDao {
     @Insert suspend fun addRide(ride: Ride): Long
     @Insert suspend fun addPoint(point: PointRow)
+    @Insert suspend fun addPoints(points: List<PointRow>)
+    @Query("SELECT * FROM rides") suspend fun allRides(): List<Ride>
+
+    /** Celá jazda alebo nič: prerušený import nenechá polovicu trasy. */
+    @Transaction
+    suspend fun addWithPoints(ride: Ride, points: List<GpsPoint>) {
+        val id = addRide(ride)
+        for (part in points.chunked(1000)) addPoints(part.map { PointRow(0, id, it.timeMs, it.lat, it.lon, it.altitude, it.accuracy, it.speed) })
+    }
+
     @Query("SELECT * FROM rides WHERE endedAt IS NOT NULL ORDER BY startedAt DESC") fun rides(): Flow<List<Ride>>
     @Query("SELECT * FROM rides WHERE id = :id") suspend fun ride(id: Long): Ride?
     @Query("SELECT * FROM points WHERE rideId = :rideId ORDER BY timeMs, id") suspend fun points(rideId: Long): List<PointRow>
@@ -70,7 +84,7 @@ interface FirnDao {
     @Query("SELECT * FROM responses WHERE path = :path") suspend fun saved(path: String): SavedResponse?
 }
 
-@Database(entities = [Ride::class, PointRow::class, SavedResponse::class], version = 1)
+@Database(entities = [Ride::class, PointRow::class, SavedResponse::class], version = 2, autoMigrations = [AutoMigration(1, 2)])
 abstract class FirnDb : RoomDatabase() {
     abstract fun dao(): FirnDao
 

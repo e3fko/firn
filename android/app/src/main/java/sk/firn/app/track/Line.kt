@@ -6,14 +6,15 @@ import kotlin.math.roundToInt
 data class LinePoint(val point: GpsPoint, val speed: Double, val afterGap: Boolean)
 
 /** Z bodov, ktoré prešli filtrom, spraví čiaru. Rýchlosť je medián troch susedných hodnôt, ako pri maxime. */
-fun trackLine(accepted: List<GpsPoint>): List<LinePoint> {
+fun trackLine(accepted: List<GpsPoint>, gapMs: Long = TrackAnalyzer.GAP_MS): List<LinePoint> {
     val gap = BooleanArray(accepted.size) {
-        it == 0 || accepted[it].timeMs - accepted[it - 1].timeMs > TrackAnalyzer.GAP_MS
+        it == 0 || accepted[it].timeMs - accepted[it - 1].timeMs > gapMs
     }
+    val positions = SpeedFromPosition()
     val raw = accepted.mapIndexed { i, p ->
-        p.speed?.toDouble() ?: if (gap[i]) 0.0 else {
-            distanceM(accepted[i - 1], p) / ((p.timeMs - accepted[i - 1].timeMs) / 1000.0)
-        }
+        if (gap[i]) positions.reset()
+        val moved = positions.at(p)
+        p.speed?.toDouble() ?: moved ?: 0.0
     }
     return accepted.mapIndexed { i, p ->
         val before = if (gap[i]) raw[i] else raw[i - 1]
@@ -22,8 +23,8 @@ fun trackLine(accepted: List<GpsPoint>): List<LinePoint> {
     }
 }
 
-fun acceptedPoints(points: List<GpsPoint>): List<GpsPoint> {
-    val filter = TrackAnalyzer()
+fun acceptedPoints(points: List<GpsPoint>, gapMs: Long = TrackAnalyzer.GAP_MS): List<GpsPoint> {
+    val filter = TrackAnalyzer(gapMs)
     return points.filter(filter::add)
 }
 
