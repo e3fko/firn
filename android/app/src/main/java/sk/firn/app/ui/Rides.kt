@@ -236,7 +236,7 @@ fun RideScreen(id: Long, close: () -> Unit) {
 private fun TrackPanel(parts: List<List<GpsPoint>>, segments: List<Segment>, live: Boolean, gapMs: Long = TrackAnalyzer.GAP_MS) {
     var bySpeed by rememberSaveable { mutableStateOf(false) }
     var follow by rememberSaveable { mutableStateOf(true) }
-    val map = rememberMap()
+    val map = rememberMap(ride = true)
     val accepted = remember(parts) { parts.flatten() }
     val app = LocalContext.current.firn
     val line by produceState(emptyList<LinePoint>(), accepted) { value = withContext(Dispatchers.Default) { parts.flatMap { trackLine(it, gapMs) } } }
@@ -259,5 +259,6 @@ private fun TrackPanel(parts: List<List<GpsPoint>>, segments: List<Segment>, liv
     MapBox(map, "Mapa s trasou jazdy")
     if (bySpeed) SpeedLegend(line.maxOfOrNull { it.speed } ?: 0.0)
     else TrackLegend()
+    Muted("Hrubá čiara je, kade si išiel. Tenké sivé čiary sú ostatné trate a lanovky.")
     SpeedChart(line)
 }

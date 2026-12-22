@@ -102,6 +102,7 @@ class PistesTest {
     }
 
     @Test fun realMapsLoad() {
+        for (r in sk.firn.app.data.SOURCES) for (name in listOf("${r.id}.geojson", "${r.id}-roads.geojson")) assertTrue(name, File("../../web/maps/$name").length() > 200)
         val p = Pistes(File("../../web/maps").listFiles()!!.filter { it.extension == "geojson" }.map { it.readText() })
         assertEquals(Level.OFF, p.match(listOf(GpsPoint(0, 48.15, 17.1))).single())
     }

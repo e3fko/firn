@@ -53,8 +53,9 @@ Osobná lyžiarska aplikácia pre slovenské strediská. Komunikácia, UI aj dok
 - Android: farbu trasy určuje `track/Pistes.kt` (Viterbi nad `web/maps`). Neznáma trať je `OFF` (fialová), farbu nehádaj.
   Lanovka dole = 75 % cesty do 15 m od lana a stála rýchlosť; na skutočných dňoch mala 83 %, jazdy najviac 34 %.
 - Android: presun po ceste (`Pistes.day`) = aspoň 300 m do 15 m od cesty a nad 25 m od tratí. Vynecháva sa iba pri zobrazení,
-  surové body ostávajú. Cesty sú v `web/maps/*-roads.geojson`, zatiaľ iba Jasná (22. 12. 2026 mali servery Overpass výpadok);
-  ostatné doplní `tools/fetch_maps.py`. Ten odmieta servery s údajmi staršími ako 3 dni, inak chýbala nová trať Rodinná.
+  surové body ostávajú. Cesty sú v `web/maps/*-roads.geojson`, web ich nesťahuje.
+  `tools/fetch_maps.py` odmieta servery s údajmi staršími ako 3 dni, inak chýbala nová trať Rodinná.
+- Android: na mape jazdy je farebná iba prejdená trasa, ostatné trate sú tenké sivé (`MapState.ride`). Rovnaké farby sa plietli.
 - Android: letecká mapa je WMS ZBGIS, vrstva 1; dlaždice (WMTS) má úrad iba v S-JTSK.
 - Zmena entity v Room = nová verzia a migrácia, uložené jazdy sa nesmú stratiť. Skutočné GPX používateľa nikdy necommituj.
 - „Bergfex nepoužívaj“ platí pre zdroj údajov stredísk; import vlastných súborov z neho si používateľ vyžiadal.

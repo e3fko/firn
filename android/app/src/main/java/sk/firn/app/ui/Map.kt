@@ -82,12 +82,13 @@ private const val EMPTY = """{"type":"FeatureCollection","features":[]}"""
 
 /** Mimo známej trate. Fialová sa nepletie so žiadnou zjazdovkou ani lanovkou. */
 private const val OFF = "#9b3fc4"
-const val LIFT_COLOR = "#7d8a90"
+const val LIFT_COLOR = "#59666c"
 private const val EASY = "#1f62c4"
 private const val MEDIUM = "#c5282f"
 private const val HARD = "#12181b"
 val LEVEL_COLORS = mapOf(Level.EASY to EASY, Level.MEDIUM to MEDIUM, Level.HARD to HARD, Level.OFF to OFF)
 private const val UNKNOWN = "#6b7f87"
+private const val OTHER = "#6f7d83"
 private const val LIFT = "#53676f"
 private const val INK = "#12262e"
 
@@ -134,8 +135,9 @@ private class MapFrame(context: Context, val view: MapView) : FrameLayout(contex
  * Mapa žije dlhšie než riadok zoznamu, aby ju posun stránky nevytváral znova.
  * Podklad je svetlý aj v tmavom režime: tmavý má málo detailov a na slnku by ho nebolo vidno.
  * Štýl a trate sú v aplikácii, zo siete idú iba dlaždice podkladu. Bez siete preto ostane trasa aj trate.
+ * [ride]: farebná je iba prejdená trasa, ostatné trate sú tenké a sivé, aby sa s ňou nepomýlili.
  */
-class MapState internal constructor(context: Context) {
+class MapState internal constructor(context: Context, private val ride: Boolean) {
     internal val frame: FrameLayout
     internal val view: MapView
     private var map: MapLibreMap? = null
@@ -164,8 +166,8 @@ class MapState internal constructor(context: Context) {
                 loaded.addSource(GeoJsonSource("track", track))
                 loaded.addSource(GeoJsonSource("position", pointJson()))
                 val round = arrayOf(lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND))
-                loaded.addLayer(LineLayer("track-edge", "track").withProperties(*round, lineWidth(8f), lineColor(edge)))
-                loaded.addLayer(LineLayer("track", "track").withProperties(*round, lineWidth(5f), lineColor(toColor(get("color")))))
+                loaded.addLayer(LineLayer("track-edge", "track").withProperties(*round, lineWidth(9f), lineColor(edge)))
+                loaded.addLayer(LineLayer("track", "track").withProperties(*round, lineWidth(6f), lineColor(toColor(get("color")))))
                 loaded.addLayer(CircleLayer("position", "position").withProperties(
                     circleRadius(7f), circleColor("#1f8fff"), circleStrokeColor("#ffffff"), circleStrokeWidth(3f),
                 ))
@@ -193,7 +195,7 @@ class MapState internal constructor(context: Context) {
     }
 
     private fun pistes(style: Style) {
-        val color = match(
+        val color = if (ride) toColor(literal(OTHER)) else match(
             get("difficulty"), toColor(literal(UNKNOWN)),
             stop("novice", toColor(literal(EASY))), stop("easy", toColor(literal(EASY))),
             stop("intermediate", toColor(literal(MEDIUM))),
@@ -201,13 +203,13 @@ class MapState internal constructor(context: Context) {
         )
         for (id in MAP_IDS) {
             style.addSource(GeoJsonSource(id, URI("asset://$id.geojson")))
-            style.addLayer(FillLayer("$id-area", id).withFilter(eq(get("kind"), "area")).withProperties(fillColor(color), fillOpacity(0.25f)))
+            if (!ride) style.addLayer(FillLayer("$id-area", id).withFilter(eq(get("kind"), "area")).withProperties(fillColor(color), fillOpacity(0.25f)))
             // Na tmavom lese by čierna trať a lanovka zanikli.
             style.addLayer(LineLayer("$id-edge", id).withFilter(neq(get("kind"), "area"))
-                .withProperties(lineColor("#ffffff"), lineWidth(5f), lineOpacity(0.75f), visibility(Property.NONE)))
-            style.addLayer(LineLayer("$id-slope", id).withFilter(eq(get("kind"), "slope")).withProperties(lineColor(color), lineWidth(2.5f)))
+                .withProperties(lineColor("#ffffff"), lineWidth(if (ride) 2.5f else 5f), lineOpacity(if (ride) 0.5f else 0.75f), visibility(Property.NONE)))
+            style.addLayer(LineLayer("$id-slope", id).withFilter(eq(get("kind"), "slope")).withProperties(lineColor(color), lineWidth(if (ride) 1.2f else 2.5f), lineOpacity(if (ride) 0.6f else 1f)))
             style.addLayer(LineLayer("$id-lift", id).withFilter(eq(get("kind"), "lift"))
-                .withProperties(lineColor(LIFT), lineWidth(2f), lineDasharray(arrayOf(3f, 1.5f))))
+                .withProperties(lineColor(if (ride) OTHER else LIFT), lineWidth(if (ride) 1f else 2f), lineOpacity(if (ride) 0.6f else 1f), lineDasharray(arrayOf(3f, 1.5f))))
             style.addLayer(SymbolLayer("$id-name", id).withProperties(
                 textField(coalesce(get("name"), get("ref"), literal(""))), textFont(arrayOf("Noto Sans Regular")), textSize(12f),
                 symbolPlacement(Property.SYMBOL_PLACEMENT_LINE),
@@ -251,9 +253,9 @@ class MapState internal constructor(context: Context) {
 }
 
 @Composable
-fun rememberMap(): MapState {
+fun rememberMap(ride: Boolean = false): MapState {
     val context = LocalContext.current
-    val state = remember { MapState(context) }
+    val state = remember { MapState(context, ride) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(state, lifecycle) {
         val observer = LifecycleEventObserver { _, event ->

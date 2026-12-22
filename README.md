@@ -115,8 +115,9 @@ pravidlami ako backend (najviac raz za 30 minút, robots.txt, „neznáme“ s d
 - Mapa zjazdoviek a lanoviek každého strediska.
 - Záznam jazdy s trasou na mape naživo a s grafom rýchlosti.
 - Trasa má farbu zjazdovky, po ktorej si išiel: modrá, červená, čierna. Lanovka je sivá, jazda mimo známej trate fialová.
+  Ostatné trate sú na mape jazdy iba tenké a sivé, aby sa nepomýlili s prejdenou trasou.
 - Prepínač Mapa / Satelit: letecké snímky Slovenska priamo pod zjazdovkami a trasou.
-- Presun autobusom alebo autom po ceste sa z trasy aj súčtov vynechá (zatiaľ iba v Jasnej).
+- Presun autobusom alebo autom po ceste sa z trasy aj súčtov vynechá.
 - Prepínač zafarbí trasu podľa rýchlosti: zelená je najpomalšia, červená najrýchlejšia časť jazdy.
 - Celková vzdialenosť a zvlášť vzdialenosť z kopca, prevýšenie, najvyššia rýchlosť, jazdy a lanovky.
 - História, export do GPX a CSV, nahratie starších jázd z Bergfexu a Samsung Health. **Jazdy zostávajú iba v telefóne.**
