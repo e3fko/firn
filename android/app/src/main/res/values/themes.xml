@@ -1,0 +1,4 @@
+<resources>
+    <style name="Theme.Firn" parent="android:Theme.Material.Light.NoActionBar" />
+    <color name="brand">#12303A</color>
+</resources>
