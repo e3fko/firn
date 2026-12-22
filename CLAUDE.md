@@ -5,7 +5,7 @@ Osobná lyžiarska aplikácia pre slovenské strediská. Komunikácia, UI aj dok
 ## Stav
 - [x] Fáza A: backend, MCP, testy
 - [x] Fáza B: web (PWA)
-- [ ] Fáza C: Android
+- [x] Fáza C: Android
 
 ## Architektúra
 - `backend/firn/resorts/*.py`: jedno stredisko = jeden modul s objektom `RESORT` (URL, stanice, parsery častí).
@@ -14,12 +14,15 @@ Osobná lyžiarska aplikácia pre slovenské strediská. Komunikácia, UI aj dok
 - `mcp/firn_mcp/server.py` používa priamo `firn.service.Service` a tú istú databázu, nie HTTP API.
 - `web/`: PWA bez build kroku (ES moduly), servíruje ju backend. `logic.js` = čisté funkcie, `app.js` = DOM,
   `sw.js` = offline. Texty zo stredísk iba cez textové uzly (`h()`), nikdy `innerHTML`.
+- `android/app/src/main/java/sk/firn/app/`: `track/` = čistý výpočet a export, `record/` = služba GPS, `data/` = Room
+  a API, `ui/` = Compose. Umelá jazda je iba v `src/debug`.
 - `firn/testing.py`: falošná sieť pre testy oboch balíkov.
 
 ## Príkazy (Windows, z koreňa repozitára)
 - Spustenie: `powershell -ExecutionPolicy Bypass -File start.ps1` alebo `docker compose up --build`
 - Testy: `cd backend; ..\.venv\Scripts\python -m pytest -q`, rovnako v `mcp` (dajú sa pustiť súbežne)
 - Testy webu: `pip install playwright`, `FIRN_BROWSER` = cesta k Brave/Chrome, `pytest tests/test_web.py`
+- Android: `cd android; .\gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug`, potom `adb reverse tcp:8000 tcp:8000`
 - Lint: `.venv\Scripts\ruff check backend mcp` a `ruff format backend mcp`
 
 ## Pravidlá
@@ -39,4 +42,9 @@ Osobná lyžiarska aplikácia pre slovenské strediská. Komunikácia, UI aj dok
 - Veľká Rača: bobová dráha je v zozname lanoviek, ale do počtu nepatrí (hlavička 8, riadkov 9).
 - Kálnica: stránka nemá čas aktualizácie, preto `stale: null` (vek neznámy), nie `false`.
 - `stale`: `true` zastarané, `false` čerstvé, `null` nedá sa overiť.
+- Android: `compileSdk` 37.2 vyžadujú knižnice, `targetSdk` je 36 (skúšobný tablet, Android 16).
+- Android: bez polohy na pozadí; službu spúšťa tlačidlo. Po páde sa záznam neobnoví, jazda sa uzavrie ako prerušená.
+- Android: ukladajú sa surové body, súhrny sa počítajú. Vzdialenosť až po posune 10 m, inak šum pridával 545 m za 30 min státia.
+- Android: pri nulovej rýchlosti sa poloha ani výška nepočíta (ležiaci tablet inak „zjazdil“ 53 m po zapnutí GPS).
+- Screenshoty z tabletu pred commitom vždy pozri: stavový riadok a vyskakovacie správy sú súkromné.
 - MCP SDK 2.x: `MCPServer` (nie `FastMCP`), chyby pre model cez `ToolError`.

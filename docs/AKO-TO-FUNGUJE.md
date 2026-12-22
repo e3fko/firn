@@ -128,9 +128,12 @@ server a overí offline režim. Netestujem Safari ani čítačku obrazovky.
 
 1. **Zahodenie zlých bodov:** presnosť horšia než 25 m alebo skok, ktorý by znamenal viac než 162 km/h.
 2. **Vzdialenosť:** pripočíta sa až po posune aspoň o 10 m (pri horšej presnosti viac). Inak by šum pridával metre aj počas státia.
-3. **Výška:** GPS výška skáče o metre, preto sa vyhladí. Smer sa zmení až po 15 metroch.
+3. **Výška:** GPS výška skáče o metre, preto sa vyhladí filtrom, ktorý odhaduje aj rýchlosť klesania. Obyčajný priemer
+   za zjazdom meškal a na 180 metroch stratil 43. Smer sa zmení až po 15 metroch.
 4. **Úseky:** klesanie je jazda, stúpanie rýchlejšie než 1,2 m/s lanovka, pomalšie výstup.
-5. **Výpadok nad 30 sekúnd** záznam rozdelí. Čo sa dialo medzitým, nevieme, preto to nepočítame.
+5. **Státie:** keď GPS hlási nulovú rýchlosť, zmena polohy ani výšky sa nepočíta. Skutočný tablet ležiaci pri okne bez
+   tohto pravidla „zjazdil“ 53 metrov, lebo sa GPS po zapnutí usadzovalo.
+6. **Výpadok nad 30 sekúnd** záznam rozdelí. Čo sa dialo medzitým, nevieme, preto to nepočítame.
 
 ### Prečo je to takto a aké boli alternatívy
 

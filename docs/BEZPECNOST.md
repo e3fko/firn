@@ -40,6 +40,17 @@ vylúčiť. Preto sú nástroje iba na čítanie a server nevie nič zapísať, 
 - Kontajner beží pod bežným používateľom, súborový systém je iba na čítanie.
 - URL na sťahovanie sú pevné v kóde. Klient vyberá iba ID zo zoznamu.
 
+## Android
+
+Overené v zostavených APK a na tablete s Androidom 16:
+
+- Nešifrované HTTP povoľuje iba manifest debug verzie, v manifeste release verzie povolenie nie je.
+- Aplikácia nežiada polohu na pozadí. Poloha sa číta iba počas záznamu, ktorý spúšťa tlačidlo a sprevádza notifikácia.
+- Po zmazaní jázd v aplikácii ostalo v databáze 0 jázd aj 0 bodov GPS.
+
+Podľa kódu, bez samostatnej skúšky: jazdy sa nikam neposielajú (sieť používa iba čítanie stredísk) a záloha je vypnutá.
+Exportovaný súbor GPX alebo CSV obsahuje presnú polohu, preto si rozmysli, komu ho dáš.
+
 ## Čo overené nie je
 
 - Penetračný test ani audit závislostí na známe zraniteľnosti.

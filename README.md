@@ -1,6 +1,7 @@
 # Firn
 
 [![Backend, MCP a web](https://github.com/e3fko/firn/actions/workflows/python.yml/badge.svg)](https://github.com/e3fko/firn/actions/workflows/python.yml)
+[![Android](https://github.com/e3fko/firn/actions/workflows/android.yml/badge.svg)](https://github.com/e3fko/firn/actions/workflows/android.yml)
 
 Osobná aplikácia, ktorá na jednom mieste ukazuje stav slovenských lyžiarskych stredísk: lanovky, zjazdovky,
 sneh a predpoveď. Cez MCP server sa na to isté vie opýtať aj AI asistent: **„Kam ísť zajtra lyžovať?“**
@@ -17,7 +18,7 @@ Strediská: Jasná, Kubínska hoľa, Veľká Rača, Skipark Kálnica.
 | Backend (FastAPI, SQLite) | hotové |
 | MCP server | hotové |
 | Web (PWA) | hotové |
-| Android | pripravuje sa |
+| Android (strediská, záznam jázd) | hotové, na svahu zatiaľ nevyskúšané |
 
 Hlavná zásada: **radšej „neznáme“ než nesprávne.** Každá časť údajov má zdroj, čas zo stránky, čas stiahnutia
 a príznak zastarania. Keď čítanie zlyhá, uloží sa dôvod; starý údaj sa vráti iba oddelene ako `last_known`.
@@ -41,6 +42,8 @@ flowchart LR
     S --> A[HTTP API]
     S --> M[MCP server]
     A --> B[Web, PWA]
+    A --> N[Android]
+    G[GPS v telefóne] --> N
     M --> C[Claude Code]
 ```
 
@@ -102,6 +105,28 @@ Skutočná odpoveď z 22. 12. 2026 (skrátená):
 > otvorených tratiach stredne 60 cm. Údaje sú z dnes 18:30. **Neodporúčam** Veľkú Raču: podľa oznamu je zatvorená
 > 21. – 23. 12. Prevádzka na zajtra nie je potvrdená ani v Jasnej, ide o posledný známy stav.
 
+## Android
+
+Ukazuje strediská (aj offline) a zaznamenáva jazdy: trasu, čas, vzdialenosť, zjazdené prevýšenie, najvyššiu rýchlosť,
+jazdy a lanovky. Uloží ich do GPX alebo CSV. **Jazdy zostávajú iba v telefóne**, aplikácia ich nikam neposiela.
+
+| Strediská | Uložená jazda (umelá) |
+|---|---|
+| ![Strediská v Androide](docs/img/android-strediska.png) | ![Detail jazdy](docs/img/android-jazda.png) |
+
+Treba JDK 17, Android SDK a zariadenie s Androidom 8 alebo novším so zapnutým ladením cez USB:
+
+```
+cd android
+./gradlew :app:installDebug
+adb reverse tcp:8000 tcp:8000
+```
+
+`adb reverse` sprístupní server z počítača na adrese `http://127.0.0.1:8000`, ktorá je v aplikácii predvolená. Inú
+adresu nastavíš v Nastaveniach. HTTP bez šifrovania povoľuje iba debug verzia, vydaná verzia vyžaduje HTTPS.
+
+Skúška bez hôr, iba debug: `adb shell am start -n sk.firn.app/.MainActivity --ez simulate true`
+
 ## Zdroje dát
 
 - [jasna.sk](https://www.jasna.sk/stredisko/info-o-stredisku/lanovky-a-zjazdovky),
@@ -118,6 +143,8 @@ Skutočná odpoveď z 22. 12. 2026 (skrátená):
 - Keď stredisko zmení stránku, čítanie môže prestať fungovať. Údaj potom bude „neznáme“ s dôvodom.
 - Kálnica neuvádza čas aktualizácie a Kubínska iba pri tratiach. Vek takých údajov sa nedá overiť.
 - Stav na zajtra nikto nepozná: porovnanie používa posledný známy stav a predpoveď.
+- Android rozlišuje jazdu a lanovku podľa výšky z GPS, rovnú lanovku nespozná. Vzdialenosť má na umelej trase so šumom
+  odchýlku do 5 %, v skutočnom teréne nebola overená.
 - Bodovanie je osobný odhad, nie objektívne hodnotenie.
 - Oznamy stredísk sa zobrazujú doslovne, ich obsah sa automaticky nevyhodnocuje.
 
@@ -126,6 +153,7 @@ Skutočná odpoveď z 22. 12. 2026 (skrátená):
 ```
 cd backend && ../.venv/Scripts/python -m pytest -q
 cd mcp && ../.venv/Scripts/python -m pytest -q
+cd android && ./gradlew :app:testDebugUnitTest
 ```
 
 Testy webu potrebujú `pip install playwright` a prehliadač (`playwright install chromium` alebo cesta v `FIRN_BROWSER`),
