@@ -173,7 +173,7 @@ kedykoľvek zmeniť bez straty údajov.
 
 **Import číta súbory, nie cudzie účty.** Prihlasovanie do Bergfexu alebo Samsungu by znamenalo heslá a závislosť od cudzej
 služby. Zo súboru sa uložia iba body a všetko ostatné sa vypočíta rovnako ako pri vlastnom zázname. Lyžovanie sa spozná
-podľa lanovky: stúpanie aspoň 50 m rýchlosťou 0,6 m/s bicyklom bežne nejde. Deň nahratý z dvoch aplikácií sa odhalí
+podľa lanovky: stúpanie aspoň 50 m rýchlosťou 0,6 m/s bicyklom bežne nejde. Pomalú lanovku spozná podľa mapy. Deň nahratý z dvoch aplikácií sa odhalí
 podľa prekrytia časov. Samsung pri státí body nezapisuje, preto sa za výpadok berú až dve minúty, nie 30 sekúnd.
 
 ### 5 otázok na pohovor

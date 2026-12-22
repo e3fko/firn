@@ -130,7 +130,7 @@ pravidlami ako backend (najviac raz za 30 minút, robots.txt, „neznáme“ s d
 
 Karta **História**, tlačidlo **Vybrať súbory** alebo **Vybrať priečinok**. Súbor GPX sa dá do Firnu aj zdieľať.
 
-- **Bergfex:** pri zaznamenanej aktivite zdieľaj GPX (ponuka s tromi bodkami).
+- **Bergfex:** GPX zaznamenanej aktivity. V aplikácii bergfex Ski možnosť exportu nemusí byť.
 - **Samsung Health, jedna jazda:** pri cvičení export do GPX (ponuka s tromi bodkami).
 - **Samsung Health, všetko naraz:** Nastavenia, Stiahnuť osobné údaje, potom vo Firne vyber stiahnutý priečinok.
 
@@ -171,7 +171,7 @@ Podklad mapy sa sťahuje z OpenFreeMap a letecké snímky zo ZBGIS. Vidia preto,
 - Android rozlišuje jazdu a lanovku podľa výšky z GPS, rovnú lanovku nespozná. Vzdialenosť má na umelej trase so šumom
   odchýlku do 5 %, v skutočnom teréne nebola overená.
 - Import potrebuje body s časom. Pri redšom zázname (bod za 20 s) vychádza prevýšenie s odchýlkou do 8 %.
-  Skutočný súbor bol vyskúšaný iba zo Samsung Health; Bergfex, TCX a hromadný export len na umelých súboroch.
+  Vyskúšané na skutočných GPX zo Samsung Health a Bergfexu; TCX a hromadný export len na umelých súboroch.
 - Farba trasy je odhad podľa polohy a mapy OpenStreetMap. Trať, ktorá v mape chýba (v Jasnej napríklad Obzor), bude fialová.
 - Letecké snímky sú letné, bez snehu, a za hranicami Slovenska chýbajú.
 - Zjazdovky na mapách sú z OpenStreetMap. Môžu sa líšiť od skutočnosti a neukazujú, ktorá trať je otvorená.

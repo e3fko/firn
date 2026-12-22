@@ -83,6 +83,17 @@ class PistesTest {
         }
     }
 
+    @Test fun slowLiftIsRecognisedByTheMap() {
+        val lift = """{"type":"Feature","properties":{"kind":"lift"},"geometry":{"type":"LineString","coordinates":${coordinates(0 to 0, 0 to 1200)}}}"""
+        // Hore 1200 m za 600 s so stúpaním 240 m (0,4 m/s), potom zjazd vedľa.
+        val up = ride(2.0, 0 to 1200, 0 to 0, noise = 1.0).map { it.copy(altitude = 3000 - it.altitude!!) }
+        val down = ride(10.0, 80 to 0, 80 to 1200, noise = 1.0).map { it.copy(timeMs = it.timeMs + 610_000, altitude = it.altitude!! + 240) }
+        val withLift = pistes(lift)
+        assertTrue(withLift.isSkiing(withLift.day(up + down, 30_000)))
+        val without = pistes()
+        assertEquals(false, without.isSkiing(without.day(up + down, 30_000)))
+    }
+
     @Test fun busOnTheRoadIsLeftOut() {
         fun plain(kind: String, vararg p: Pair<Int, Int>) = """{"type":"Feature","properties":{"kind":"$kind"},"geometry":{"type":"LineString","coordinates":${coordinates(*p)}}}"""
         // Zjazdovka križuje cestu, končí pri nej a ďalej sa ide busom.

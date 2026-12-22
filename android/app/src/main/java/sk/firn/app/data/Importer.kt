@@ -21,7 +21,6 @@ import sk.firn.app.track.Pistes
 import sk.firn.app.track.Summary
 import sk.firn.app.track.forEachInZip
 import sk.firn.app.track.isTrackFile
-import sk.firn.app.track.looksLikeSkiing
 import sk.firn.app.track.overlaps
 import sk.firn.app.track.readTrack
 import sk.firn.app.track.splitRides
@@ -116,8 +115,9 @@ class Importer(private val context: Context, private val dao: FirnDao, private v
         val points = attempt(label, found, first) ?: return
         splitRides(points).forEachIndexed { index, ride ->
             val range = ride.first().timeMs..ride.last().timeMs
-            val summary = pistes().day(ride, IMPORT_GAP_MS).summary
-            val skiing = looksLikeSkiing(summary)
+            val day = pistes().day(ride, IMPORT_GAP_MS)
+            val summary = day.summary
+            val skiing = pistes().isSkiing(day)
             val duplicate = found.busy.any { overlaps(it, range) }
             val chosen = !duplicate && (picked || skiing)
             if (chosen) found.busy += range

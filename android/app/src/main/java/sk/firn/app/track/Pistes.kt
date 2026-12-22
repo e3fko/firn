@@ -132,18 +132,26 @@ class Pistes(maps: List<String>) {
         val positions = SpeedFromPosition()
         val speeds = run.mapNotNull { p -> val moved = positions.at(p); p.speed?.toDouble() ?: moved }.sorted()
         if (speeds[speeds.size * 95 / 100] > speeds[speeds.size / 2] * STEADY) return false
-        return lifts.any { lift ->
-            var total = 0.0
-            var under = 0.0
-            for (i in 1 until run.size) {
-                val moved = distanceM(run[i - 1], run[i])
-                total += moved
-                val px = run[i].lon * METERS_LON
-                val py = run[i].lat * METERS_LAT
-                if (lift.any { it.distance(px, py) <= UNDER_LIFT_M }) under += moved
-            }
-            total >= 300 && under >= total * 0.75
+        return underLift(run, 0.75)
+    }
+
+    /** Vedie aspoň [share] cesty priamo pod niektorou lanovkou? */
+    private fun underLift(run: List<GpsPoint>, share: Double): Boolean = lifts.any { lift ->
+        var total = 0.0
+        var under = 0.0
+        for (i in 1 until run.size) {
+            val moved = distanceM(run[i - 1], run[i])
+            total += moved
+            val px = run[i].lon * METERS_LON
+            val py = run[i].lat * METERS_LAT
+            if (lift.any { it.distance(px, py) <= UNDER_LIFT_M }) under += moved
         }
+        total >= 300 && under >= total * share
+    }
+
+    /** Pomalú lanovku by samotná rýchlosť stúpania neprezradila, preto pomôže aj mapa. */
+    fun isSkiing(day: Day): Boolean = looksLikeSkiing(day.summary) || day.summary.runs > 0 && day.parts.flatten().let { points ->
+        day.summary.segments.any { s -> s.kind == Kind.LIFT && underLift(points.filter { it.timeMs in s.startMs..s.endMs }, 0.6) }
     }
 
     /** Jazda, ktorá bola v skutočnosti lanovkou dole, sa zmení na lanovku. [points] sú použité body celej trasy. */

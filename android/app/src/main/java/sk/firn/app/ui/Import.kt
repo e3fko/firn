@@ -47,7 +47,7 @@ fun ImportPanel() {
         }
         if (help) {
             Text("Bergfex", fontWeight = FontWeight.Bold)
-            Text("Otvor zaznamenanú aktivitu, v ponuke s tromi bodkami daj zdieľať GPX a vyber Firn. Alebo GPX ulož a otvor ho cez „Vybrať súbory“.")
+            Text("Ulož GPX zaznamenanej aktivity a otvor ho cez „Vybrať súbory“. V aplikácii bergfex Ski export nemusí byť, skús web alebo turistickú aplikáciu bergfex s rovnakým účtom.")
             Text("Samsung Health, jedna jazda", fontWeight = FontWeight.Bold)
             Text("Otvor cvičenie v histórii a v ponuke s tromi bodkami hľadaj export do GPX. Pri niektorých cvičeniach táto možnosť chýba.")
             Text("Samsung Health, všetko naraz", fontWeight = FontWeight.Bold)
