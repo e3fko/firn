@@ -1,0 +1,78 @@
+package sk.firn.app.data
+
+import android.content.Context
+import androidx.room.ColumnInfo
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import kotlinx.coroutines.flow.Flow
+import sk.firn.app.track.GpsPoint
+
+@Entity(tableName = "rides")
+data class Ride(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val startedAt: Long,
+    /** null = záznam beží alebo ho prerušil pád; vtedy ho pri štarte uzavrieme posledným bodom. */
+    val endedAt: Long? = null,
+    @ColumnInfo(defaultValue = "0") val interrupted: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val simulated: Boolean = false,
+)
+
+@Entity(
+    tableName = "points",
+    foreignKeys = [ForeignKey(Ride::class, ["id"], ["rideId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("rideId", "timeMs")],
+)
+data class PointRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val rideId: Long,
+    val timeMs: Long,
+    val lat: Double,
+    val lon: Double,
+    val altitude: Double?,
+    val accuracy: Float?,
+    val speed: Float?,
+) {
+    fun toPoint() = GpsPoint(timeMs, lat, lon, altitude, accuracy, speed)
+}
+
+/** Posledná úspešná odpoveď servera, aby strediská fungovali offline. */
+@Entity(tableName = "responses")
+data class SavedResponse(@PrimaryKey val path: String, val body: String, val savedAt: Long)
+
+@Dao
+interface FirnDao {
+    @Insert suspend fun addRide(ride: Ride): Long
+    @Insert suspend fun addPoint(point: PointRow)
+    @Query("SELECT * FROM rides WHERE endedAt IS NOT NULL ORDER BY startedAt DESC") fun rides(): Flow<List<Ride>>
+    @Query("SELECT * FROM rides WHERE id = :id") suspend fun ride(id: Long): Ride?
+    @Query("SELECT * FROM points WHERE rideId = :rideId ORDER BY timeMs, id") suspend fun points(rideId: Long): List<PointRow>
+    @Query("UPDATE rides SET endedAt = :endedAt WHERE id = :id") suspend fun finish(id: Long, endedAt: Long)
+    @Query("DELETE FROM rides WHERE id = :id") suspend fun delete(id: Long)
+
+    @Query(
+        "UPDATE rides SET interrupted = 1, endedAt = COALESCE(" +
+            "(SELECT MAX(timeMs) FROM points WHERE rideId = rides.id), startedAt) WHERE endedAt IS NULL",
+    )
+    suspend fun closeInterrupted(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(response: SavedResponse)
+    @Query("SELECT * FROM responses WHERE path = :path") suspend fun saved(path: String): SavedResponse?
+}
+
+@Database(entities = [Ride::class, PointRow::class, SavedResponse::class], version = 1)
+abstract class FirnDb : RoomDatabase() {
+    abstract fun dao(): FirnDao
+
+    companion object {
+        fun open(context: Context) = Room.databaseBuilder(context, FirnDb::class.java, "firn.db").build()
+    }
+}

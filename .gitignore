@@ -8,7 +8,8 @@ dist/
 .ruff_cache/
 
 # Lokálne dáta a tajomstvá
-data/
+/data/
+/backend/data/
 *.sqlite3*
 *.db
 .env
