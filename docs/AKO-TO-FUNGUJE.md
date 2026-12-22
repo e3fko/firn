@@ -1,0 +1,69 @@
+# Ako to funguje
+
+## Fáza A: backend a MCP
+
+### Cesta jedného údaja
+
+1. **Úloha na pozadí** (`api.py`) sa každú minútu opýta, či treba niečo stiahnuť.
+2. **`Store.claim`** v databáze rozhodne, či už prešlo 30 minút. Ak áno, sťahovanie si vyhradí.
+3. **`Fetcher`** overí adresu a robots.txt a stiahne stránku.
+4. **Modul strediska** (`resorts/jasna.py` a ďalšie) z HTML prečíta päť častí: stav, lanovky, trate, sneh, počasie.
+5. **`Store`** uloží každú časť zvlášť, aj keď je neznáma. Tak vzniká história.
+6. **`Service`** pri čítaní pridá čas stiahnutia a rozhodne, či je údaj zastaraný.
+7. **API** alebo **MCP** výsledok vráti.
+
+### Prečo je to takto a aké boli alternatívy
+
+**Jedno stredisko = jeden modul.** Každý web vyzerá inak, ale výsledok má rovnaký tvar. Nové stredisko je jeden
+súbor a jeden riadok v zozname. Alternatíva bola všeobecný parser s nastaveniami, ten by však pri štyroch úplne
+odlišných weboch bol zložitejší než štyri malé moduly.
+
+**Časti sa čítajú samostatne.** Keď sa pokazí tabuľka tratí, lanovky ostanú použiteľné. Alternatíva „všetko alebo
+nič“ by zbytočne zahodila dobré údaje.
+
+**Tri hodnoty zastarania.** `true`, `false` a `null`. Kálnica čas aktualizácie neuvádza, takže tvrdiť „čerstvé“ by
+bola lož. Pravidlá: stav, lanovky a trate do 24 hodín, sneh do 36, počasie do 3 a stiahnuté najviac pred 3 hodinami.
+
+**Limit sťahovania je v databáze, nie v pamäti.** API a MCP sú dva procesy. Jeden príkaz `UPDATE ... WHERE next_at <= ?`
+zmení riadok iba prvému z nich, druhý vidí, že netreba nič robiť. Alternatíva, zámok v pamäti, by medzi procesmi
+nefungovala, a Redis by bol pre osobnú aplikáciu zbytočný.
+
+**MCP používa priamo Python službu, nie HTTP API.** Funguje aj bez bežiaceho backendu a logika je na jednom mieste.
+Nevýhoda: musí bežať na rovnakom počítači ako databáza.
+
+**SQLite.** Jeden používateľ, málo zápisov, nič netreba inštalovať. PostgreSQL by mal zmysel pri viacerých serveroch.
+
+**BeautifulSoup.** Čitateľný a toleruje pokazené HTML. Rýchlejší `selectolax` tu nič neprinesie, stránok je šesť.
+Prehliadač (Playwright) netreba: Jasná síce tabuľky dopĺňa skriptom, ale z verejnej adresy, ktorú vieme čítať priamo.
+
+**Bodovanie bez AI.** Obyčajné sčítanie s dôvodmi (prevádzka 40, sneh 25, počasie 20, čerstvosť 15). Dá sa
+skontrolovať a otestovať. AI z neho iba skladá odpoveď.
+
+### Čo prekvapilo
+
+- Jasná má v hlavnej stránke tabuľky prázdne. Plní ich skript z `laravel.jasna.sk`.
+- Ikona „mimo prevádzky“ má pri lanovkách číslo 3 a pri zjazdovkách 2. Preto čítame popis `alt`, nie číslo.
+- Slovenská stránka Kubínskej bola aktuálnejšia než anglická.
+- Veľká Rača počíta 8 zariadení, ale riadkov je 9. Deviaty je bobová dráha.
+
+### 5 otázok na pohovor
+
+**1. Čo sa stane, keď stredisko zmení svoj web?**
+Parser nenájde očakávaný prvok a časť uloží ako neznámu s dôvodom. Používateľ vidí „neznáme“ a posledný známy údaj
+zvlášť, označený ako zastaraný. Prázdna tabuľka je tiež chyba, nie „nula lanoviek“.
+
+**2. Ako zabrániš tomu, aby dva procesy stiahli tú istú stránku naraz?**
+Atomickým `UPDATE` s podmienkou na čas. SQLite zápisy radí za sebou, takže riadok zmení iba prvý proces a druhý
+dostane `rowcount` 0. Je na to test s dvoma službami nad jednou databázou.
+
+**3. Čo je prompt injection a ako sa brániš?**
+Útočník vloží pokyny do dát, ktoré AI číta, napríklad do oznamu strediska. Text čistím, skracujem a označujem ako
+nedôveryhodný. Hlavná ochrana je však to, že nástroje sú iba na čítanie, takže aj oklamaný model cez ne nič nepokazí.
+
+**4. Čo je SSRF a prečo sa ťa týka, keď URL nezadáva používateľ?**
+Je to prinútenie servera, aby volal adresu podľa útočníka, napríklad vnútornú sieť. Cudzí web by ma tam mohol poslať
+presmerovaním. Preto presmerovania spracúvam ručne a každú adresu overujem voči zoznamu povolených.
+
+**5. Prečo testuješ na uložených ukážkach a čo tým nezistíš?**
+Testy sú rýchle, opakovateľné a nezaťažujú cudzie weby. Nezistia však, že sa živá stránka zmenila. To ukáže až
+prevádzka: v histórii pribudnú chyby s dôvodom.
