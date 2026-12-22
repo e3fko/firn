@@ -44,11 +44,14 @@ vylúčiť. Preto sú nástroje iba na čítanie a server nevie nič zapísať, 
 
 Overené v zostavených APK a na tablete s Androidom 16:
 
-- Nešifrované HTTP povoľuje iba manifest debug verzie, v manifeste release verzie povolenie nie je.
+- Aplikácia nepotrebuje server a nešifrované HTTP má v manifeste zakázané.
+- Automatické testy (`SourcesTest.kt`): 9 nepovolených adries, presmerovanie na cudziu, vnútornú alebo http adresu,
+  robots.txt, limit 30 minút aj po reštarte, rozbité stránky, neviditeľné znaky a príliš dlhý text.
 - Aplikácia nežiada polohu na pozadí. Poloha sa číta iba počas záznamu, ktorý spúšťa tlačidlo a sprevádza notifikácia.
 - Po zmazaní jázd v aplikácii ostalo v databáze 0 jázd aj 0 bodov GPS.
 
-Podľa kódu, bez samostatnej skúšky: jazdy sa nikam neposielajú (sieť používa iba čítanie stredísk) a záloha je vypnutá.
+Podľa kódu, bez samostatnej skúšky: trasa sa nikam neposiela a záloha je vypnutá. Sieť sa používa na weby stredísk,
+Open-Meteo a podklad mapy z OpenFreeMap. **OpenFreeMap vidí IP adresu a oblasť, ktorú si na mape prezeráš.**
 Exportovaný súbor GPX alebo CSV obsahuje presnú polohu, preto si rozmysli, komu ho dáš.
 
 ## Čo overené nie je

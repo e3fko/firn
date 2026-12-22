@@ -15,14 +15,17 @@ Osobná lyžiarska aplikácia pre slovenské strediská. Komunikácia, UI aj dok
 - `web/`: PWA bez build kroku (ES moduly), servíruje ju backend. `logic.js` = čisté funkcie, `app.js` = DOM,
   `sw.js` = offline. Texty zo stredísk iba cez textové uzly (`h()`), nikdy `innerHTML`.
 - `android/app/src/main/java/sk/firn/app/`: `track/` = čistý výpočet a export, `record/` = služba GPS, `data/` = Room
-  a API, `ui/` = Compose. Umelá jazda je iba v `src/debug`.
+  a čítanie webov, `ui/` = Compose. Umelá jazda je iba v `src/debug`.
+- **Android nepotrebuje server.** `data/Sources.kt` je Kotlin verzia `backend/firn/resorts`; pri zmene parsera uprav obe.
+  Testy oboch čítajú `backend/tests/fixtures`.
+- `web/maps/*.geojson` (OSM) používa web aj Android (assets). Obnova: `python tools/fetch_maps.py [id]`.
 - `firn/testing.py`: falošná sieť pre testy oboch balíkov.
 
 ## Príkazy (Windows, z koreňa repozitára)
 - Spustenie: `powershell -ExecutionPolicy Bypass -File start.ps1` alebo `docker compose up --build`
 - Testy: `cd backend; ..\.venv\Scripts\python -m pytest -q`, rovnako v `mcp` (dajú sa pustiť súbežne)
 - Testy webu: `pip install playwright`, `FIRN_BROWSER` = cesta k Brave/Chrome, `pytest tests/test_web.py`
-- Android: `cd android; .\gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug`, potom `adb reverse tcp:8000 tcp:8000`
+- Android: `cd android; .\gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug`
 - Lint: `.venv\Scripts\ruff check backend mcp` a `ruff format backend mcp`
 
 ## Pravidlá
@@ -45,6 +48,7 @@ Osobná lyžiarska aplikácia pre slovenské strediská. Komunikácia, UI aj dok
 - Android: `compileSdk` 37.2 vyžadujú knižnice, `targetSdk` je 36 (skúšobný tablet, Android 16).
 - Android: bez polohy na pozadí; službu spúšťa tlačidlo. Po páde sa záznam neobnoví, jazda sa uzavrie ako prerušená.
 - Android: ukladajú sa surové body, súhrny sa počítajú. Vzdialenosť až po posune 10 m, inak šum pridával 545 m za 30 min státia.
+- Android: MapLibre vo variante `android-sdk-opengl`, základný vyžaduje Vulkan. Mapa je svetlá aj v tmavom režime zámerne.
 - Android: pri nulovej rýchlosti sa poloha ani výška nepočíta (ležiaci tablet inak „zjazdil“ 53 m po zapnutí GPS).
 - Screenshoty z tabletu pred commitom vždy pozri: stavový riadok a vyskakovacie správy sú súkromné.
 - MCP SDK 2.x: `MCPServer` (nie `FastMCP`), chyby pre model cez `ToolError`.

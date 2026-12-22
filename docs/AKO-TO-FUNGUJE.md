@@ -120,8 +120,10 @@ server a overí offline režim. Netestujem Safari ani čítačku obrazovky.
 - **`track/Track.kt`** je srdce záznamu: čistý Kotlin bez Androidu. Dostáva body GPS a počíta vzdialenosť, prevýšenie,
   rýchlosť a úseky.
 - **`record/RecordingService.kt`** je služba na popredí s notifikáciou a tlačidlom Stop. Prijíma polohu a hneď ju zapisuje.
-- **`data/Db.kt`** je databáza Room: jazdy, body a posledné odpovede servera pre offline režim.
-- **`data/Api.kt`** sťahuje strediská. Keď server neodpovie, vráti uloženú odpoveď aj s časom uloženia.
+- **`data/Db.kt`** je databáza Room: jazdy, body a posledné údaje stredísk pre offline režim.
+- **`data/Sources.kt`** číta weby štyroch stredísk, **`data/Fetcher.kt`** sťahuje (povolené adresy, robots.txt, limity)
+  a **`data/Repository.kt`** stráži, kedy sa smie sťahovať, a ukladá výsledok.
+- **`track/Line.kt`** robí z bodov farebnú čiaru a graf, **`ui/Map.kt`** ju kreslí na mapu.
 - **`ui/`** sú obrazovky v Jetpack Compose.
 
 ### Ako sa z bodov stane jazda
@@ -149,7 +151,16 @@ Cena: po páde sa záznam sám neobnoví.
 **`LocationManager` namiesto služieb Google.** Na lyžiach chceme priamo GPS a aplikácia funguje aj bez Google. Zlúčená
 poloha od Google by bola lepšia v meste, kde pomáha Wi-Fi.
 
-**Trasa je nákres bez mapy.** Mapové podklady by sa museli sťahovať a prezradili by, kde lyžuješ.
+**Aplikácia nepotrebuje server.** Prvá verzia čítala údaje z backendu na počítači. Na svahu by to znamenalo mať doma
+stále zapnutý a z internetu dostupný počítač. Teraz číta weby sama. Cena: parsery sú v Pythone aj v Kotline a pri zmene
+webu treba opraviť oba. Aby sa nerozišli, testujú sa na tých istých ukážkach. Alternatívou by bol verejný server, ten
+však treba platiť, zabezpečiť a udržiavať.
+
+**Mapa je z OpenStreetMap cez MapLibre.** Nepotrebuje kľúč ani účet. Trate, lanovky a štýl sú priamo v aplikácii, takže
+sa spolu s trasou kreslia aj bez internetu; sťahuje sa iba podklad. Google Maps by chceli kľúč a služby Google.
+
+**Farby sú relatívne k jednej jazde.** Červená je najrýchlejšie miesto tejto jazdy, nie pevná rýchlosť. Rozdiely
+vidno aj u začiatočníka, dve jazdy sa však podľa farby porovnávať nedajú. Preto je pod mapou legenda s km/h.
 
 ### 5 otázok na pohovor
 
@@ -169,4 +180,5 @@ Umelou trasou, pri ktorej výsledok poznám. Pridávam do nej náhodný šum s d
 a výpadky a kontrolujem odchýlku do 5 %.
 
 **5. Kam idú údaje o polohe?**
-Nikam. Sú iba v databáze v telefóne, záloha do cloudu je vypnutá. Súbor vznikne, iba keď si jazdu sám uložíš.
+Trasa nikam. Je iba v databáze v telefóne, záloha do cloudu je vypnutá a súbor vznikne, iba keď si jazdu sám uložíš.
+Podklad mapy sa však sťahuje z OpenFreeMap, ktorý tak vidí IP adresu a zobrazenú oblasť.

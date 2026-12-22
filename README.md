@@ -18,7 +18,7 @@ Strediská: Jasná, Kubínska hoľa, Veľká Rača, Skipark Kálnica.
 | Backend (FastAPI, SQLite) | hotové |
 | MCP server | hotové |
 | Web (PWA) | hotové |
-| Android (strediská, záznam jázd) | hotové, na svahu zatiaľ nevyskúšané |
+| Android (samostatná aplikácia: strediská, mapy, záznam jázd) | hotové, na svahu zatiaľ nevyskúšané |
 
 Hlavná zásada: **radšej „neznáme“ než nesprávne.** Každá časť údajov má zdroj, čas zo stránky, čas stiahnutia
 a príznak zastarania. Keď čítanie zlyhá, uloží sa dôvod; starý údaj sa vráti iba oddelene ako `last_known`.
@@ -42,8 +42,10 @@ flowchart LR
     S --> A[HTTP API]
     S --> M[MCP server]
     A --> B[Web, PWA]
-    A --> N[Android]
+    W -->|najviac raz za 30 min| N[Android, bez servera]
+    O --> N
     G[GPS v telefóne] --> N
+    T[OpenFreeMap] -->|podklad mapy| N
     M --> C[Claude Code]
 ```
 
@@ -107,25 +109,29 @@ Skutočná odpoveď z 22. 12. 2026 (skrátená):
 
 ## Android
 
-Ukazuje strediská (aj offline) a zaznamenáva jazdy: trasu, čas, vzdialenosť, zjazdené prevýšenie, najvyššiu rýchlosť,
-jazdy a lanovky. Uloží ich do GPX alebo CSV. **Jazdy zostávajú iba v telefóne**, aplikácia ich nikam neposiela.
+Funguje **samostatne, bez servera a bez počítača**. Telefón číta weby stredísk a predpoveď priamo, s rovnakými
+pravidlami ako backend (najviac raz za 30 minút, robots.txt, „neznáme“ s dôvodom), a posledné údaje ukáže aj offline.
 
-| Strediská | Uložená jazda (umelá) |
-|---|---|
-| ![Strediská v Androide](docs/img/android-strediska.png) | ![Detail jazdy](docs/img/android-jazda.png) |
+- Mapa zjazdoviek a lanoviek každého strediska.
+- Záznam jazdy s trasou na mape naživo a s grafom rýchlosti.
+- Prepínač zafarbí trasu podľa rýchlosti: zelená je najpomalšia, červená najrýchlejšia časť jazdy.
+- Celková vzdialenosť a zvlášť vzdialenosť z kopca, prevýšenie, najvyššia rýchlosť, jazdy a lanovky.
+- História, export do GPX a CSV. **Jazdy zostávajú iba v telefóne.**
+
+| Mapa strediska | Jazda podľa rýchlosti (umelá) | Graf rýchlosti (umelá jazda) |
+|---|---|---|
+| ![Mapa Kubínskej hole](docs/img/android-mapa.png) | ![Trasa zafarbená podľa rýchlosti](docs/img/android-jazda.png) | ![Graf rýchlosti](docs/img/android-graf.png) |
 
 Treba JDK 17, Android SDK a zariadenie s Androidom 8 alebo novším so zapnutým ladením cez USB:
 
 ```
 cd android
 ./gradlew :app:installDebug
-adb reverse tcp:8000 tcp:8000
 ```
 
-`adb reverse` sprístupní server z počítača na adrese `http://127.0.0.1:8000`, ktorá je v aplikácii predvolená. Inú
-adresu nastavíš v Nastaveniach. HTTP bez šifrovania povoľuje iba debug verzia, vydaná verzia vyžaduje HTTPS.
+Po inštalácii môžeš kábel odpojiť. Skúška bez hôr, iba debug: `adb shell am start -n sk.firn.app/.MainActivity --ez simulate true`
 
-Skúška bez hôr, iba debug: `adb shell am start -n sk.firn.app/.MainActivity --ez simulate true`
+Podklad mapy sa sťahuje z OpenFreeMap, ten preto vidí, ktorú oblasť si prezeráš. Trasa sa neposiela.
 
 ## Zdroje dát
 
@@ -135,7 +141,9 @@ Skúška bez hôr, iba debug: `adb shell am start -n sk.firn.app/.MainActivity -
   [skiparkkalnica.sk](https://www.skiparkkalnica.sk/). Údaje patria strediskám.
 - Predpoveď: [Weather data by Open-Meteo.com](https://open-meteo.com/),
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), nekomerčné použitie.
-- Súradnice staníc: © prispievatelia [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL.
+- Mapový podklad v Androide: [OpenFreeMap](https://openfreemap.org/), © [OpenMapTiles](https://openmaptiles.org/), štýl Liberty
+  odvodený z [OSM Liberty](https://github.com/maputnik/osm-liberty), kreslí [MapLibre](https://maplibre.org/).
+- Súradnice staníc, zjazdovky a lanovky v `web/maps`: © prispievatelia [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL.
 - Výšky: tabuľka lanoviek Jasnej; ostatné Open-Meteo Elevation API (Copernicus DEM GLO-90).
 
 ## Obmedzenia
@@ -145,6 +153,8 @@ Skúška bez hôr, iba debug: `adb shell am start -n sk.firn.app/.MainActivity -
 - Stav na zajtra nikto nepozná: porovnanie používa posledný známy stav a predpoveď.
 - Android rozlišuje jazdu a lanovku podľa výšky z GPS, rovnú lanovku nespozná. Vzdialenosť má na umelej trase so šumom
   odchýlku do 5 %, v skutočnom teréne nebola overená.
+- Zjazdovky na mapách sú z OpenStreetMap. Môžu sa líšiť od skutočnosti a neukazujú, ktorá trať je otvorená.
+- Parsery sú dvakrát: v Pythone pre web a MCP, v Kotline pre telefón. Obe verzie testujú tie isté ukážky stránok.
 - Bodovanie je osobný odhad, nie objektívne hodnotenie.
 - Oznamy stredísk sa zobrazujú doslovne, ich obsah sa automaticky nevyhodnocuje.
 
