@@ -112,3 +112,58 @@ Každé vykreslenie dostane poradové číslo. Pomalšia staršia odpoveď zist�
 **5. Ako testuješ web?**
 Playwright otvorí skutočný prehliadač pri štyroch šírkach, sleduje chyby v konzole a vodorovné pretečenie, vypne
 server a overí offline režim. Netestujem Safari ani čítačku obrazovky.
+
+## Fáza C: Android
+
+### Hlavné časti
+
+- **`track/Track.kt`** je srdce záznamu: čistý Kotlin bez Androidu. Dostáva body GPS a počíta vzdialenosť, prevýšenie,
+  rýchlosť a úseky.
+- **`record/RecordingService.kt`** je služba na popredí s notifikáciou a tlačidlom Stop. Prijíma polohu a hneď ju zapisuje.
+- **`data/Db.kt`** je databáza Room: jazdy, body a posledné odpovede servera pre offline režim.
+- **`data/Api.kt`** sťahuje strediská. Keď server neodpovie, vráti uloženú odpoveď aj s časom uloženia.
+- **`ui/`** sú obrazovky v Jetpack Compose.
+
+### Ako sa z bodov stane jazda
+
+1. **Zahodenie zlých bodov:** presnosť horšia než 25 m alebo skok, ktorý by znamenal viac než 162 km/h.
+2. **Vzdialenosť:** pripočíta sa až po posune aspoň o 10 m (pri horšej presnosti viac). Inak by šum pridával metre aj počas státia.
+3. **Výška:** GPS výška skáče o metre, preto sa vyhladí. Smer sa zmení až po 15 metroch.
+4. **Úseky:** klesanie je jazda, stúpanie rýchlejšie než 1,2 m/s lanovka, pomalšie výstup.
+5. **Výpadok nad 30 sekúnd** záznam rozdelí. Čo sa dialo medzitým, nevieme, preto to nepočítame.
+
+### Prečo je to takto a aké boli alternatívy
+
+**Do databázy idú surové body, výsledky sa počítajú.** Keď vylepším výpočet, zlepšia sa aj staré jazdy. Uložené súčty
+by boli rýchlejšie, ale navždy s pôvodnými chybami.
+
+**Každý bod sa zapíše hneď.** Pád stratí najviac posledný. Po reštarte sa otvorená jazda uzavrie časom posledného bodu
+a označí ako prerušená.
+
+**Bez povolenia polohy na pozadí.** Službu typu `location` spúšťa tlačidlo vo viditeľnej aplikácii, a to Androidu stačí.
+Cena: po páde sa záznam sám neobnoví.
+
+**`LocationManager` namiesto služieb Google.** Na lyžiach chceme priamo GPS a aplikácia funguje aj bez Google. Zlúčená
+poloha od Google by bola lepšia v meste, kde pomáha Wi-Fi.
+
+**Trasa je nákres bez mapy.** Mapové podklady by sa museli sťahovať a prezradili by, kde lyžuješ.
+
+### 5 otázok na pohovor
+
+**1. Prečo služba na popredí a nie WorkManager?**
+WorkManager je na prácu, ktorú možno odložiť. Záznam polohy musí bežať stále a používateľ o ňom musí vedieť, preto
+služba s trvalou notifikáciou.
+
+**2. Ako rozlíšiš jazdu od lanovky?**
+Podľa vyhladenej výšky. Smer zmením až po 15 metroch opačným smerom, takže šum ani malé vlny nevytvoria falošnú jazdu.
+Rovnú lanovku takto nespoznám, to je známe obmedzenie.
+
+**3. Prečo je maximálna rýchlosť medián troch hodnôt?**
+Jeden chybný bod by inak spravil nezmyselný rekord. Medián ho zahodí, skutočnú rýchlosť trvajúcu tri sekundy zachová.
+
+**4. Ako si overil výpočty, keď nevieš, čo je pravda?**
+Umelou trasou, pri ktorej výsledok poznám. Pridávam do nej náhodný šum s dvadsiatimi rôznymi začiatkami, skoky
+a výpadky a kontrolujem odchýlku do 5 %.
+
+**5. Kam idú údaje o polohe?**
+Nikam. Sú iba v databáze v telefóne, záloha do cloudu je vypnutá. Súbor vznikne, iba keď si jazdu sám uložíš.
