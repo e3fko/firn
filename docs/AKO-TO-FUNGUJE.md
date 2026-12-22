@@ -167,6 +167,10 @@ blikala. Preto sa hľadá priebeh celej jazdy s najmenšou odchýlkou, v ktorom 
 algoritmus). Ďalej než 45 m od všetkých tratí sa farba neháda a úsek je „mimo známej trate“. Lanovku dole prezradí cesta
 priamo pod lanom stálou rýchlosťou, takže sa nepočíta ako jazda.
 
+**Autobus nie je jazda.** Úsek, ktorý vedie aspoň 300 m po ceste a ďaleko od každej zjazdovky, sa z trasy aj súčtov vynechá.
+Keď vedie zjazdovka pri ceste, nie je to jednoznačné a nevynechá sa nič. Body v databáze ostanú, takže pravidlo sa dá
+kedykoľvek zmeniť bez straty údajov.
+
 **Import číta súbory, nie cudzie účty.** Prihlasovanie do Bergfexu alebo Samsungu by znamenalo heslá a závislosť od cudzej
 služby. Zo súboru sa uložia iba body a všetko ostatné sa vypočíta rovnako ako pri vlastnom zázname. Lyžovanie sa spozná
 podľa lanovky: stúpanie aspoň 50 m rýchlosťou 0,6 m/s bicyklom bežne nejde. Deň nahratý z dvoch aplikácií sa odhalí

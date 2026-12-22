@@ -83,6 +83,24 @@ class PistesTest {
         }
     }
 
+    @Test fun busOnTheRoadIsLeftOut() {
+        fun plain(kind: String, vararg p: Pair<Int, Int>) = """{"type":"Feature","properties":{"kind":"$kind"},"geometry":{"type":"LineString","coordinates":${coordinates(*p)}}}"""
+        // Zjazdovka križuje cestu, končí pri nej a ďalej sa ide busom.
+        val p = pistes(slope("easy", 0 to 0, 0 to 1000), plain("road", -500 to 500, 500 to 500), plain("road", 0 to 1000, 1500 to 1000, 1500 to 2000))
+        val points = ride(10.0, 0 to 0, 0 to 1000, 1500 to 1000, 1500 to 2000)
+        val day = p.day(points, 30_000)
+        assertEquals(1, day.summary.runs)
+        assertEquals(1000.0, day.summary.distanceM, 100.0) // šum polohy a prvých 25 m cesty
+        assertEquals(200.0, day.summary.descentM, 20.0)
+        assertEquals(2500.0, day.transferM, 150.0)
+        assertEquals(0, day.summary.gaps)
+        assertTrue(day.parts.flatten().size < points.size / 2)
+        assertEquals(1, p.day(points.take(100), 30_000).parts.size) // samotné križovanie cesty nič nevynechá
+        // Keď pri ceste vedie zjazdovka, nie je to jednoznačné a nič sa nevynechá.
+        val both = pistes(slope("easy", 0 to 0, 0 to 1000), plain("road", 10 to 0, 10 to 1000))
+        assertEquals(0.0, both.day(points.take(100), 30_000).transferM, 0.0)
+    }
+
     @Test fun realMapsLoad() {
         val p = Pistes(File("../../web/maps").listFiles()!!.filter { it.extension == "geojson" }.map { it.readText() })
         assertEquals(Level.OFF, p.match(listOf(GpsPoint(0, 48.15, 17.1))).single())

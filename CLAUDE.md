@@ -52,6 +52,10 @@ Osobná lyžiarska aplikácia pre slovenské strediská. Komunikácia, UI aj dok
   body nezapisuje a 30 s by jazdy rozsekalo. Jazdu z importu spozná stĺpec `rides.imported` (databáza verzia 2).
 - Android: farbu trasy určuje `track/Pistes.kt` (Viterbi nad `web/maps`). Neznáma trať je `OFF` (fialová), farbu nehádaj.
   Lanovka dole = 75 % cesty do 15 m od lana a stála rýchlosť; na skutočných dňoch mala 83 %, jazdy najviac 34 %.
+- Android: presun po ceste (`Pistes.day`) = aspoň 300 m do 15 m od cesty a nad 25 m od tratí. Vynecháva sa iba pri zobrazení,
+  surové body ostávajú. Cesty sú v `web/maps/*-roads.geojson`, zatiaľ iba Jasná (22. 12. 2026 mali servery Overpass výpadok);
+  ostatné doplní `tools/fetch_maps.py`. Ten odmieta servery s údajmi staršími ako 3 dni, inak chýbala nová trať Rodinná.
+- Android: letecká mapa je WMS ZBGIS, vrstva 1; dlaždice (WMTS) má úrad iba v S-JTSK.
 - Zmena entity v Room = nová verzia a migrácia, uložené jazdy sa nesmú stratiť. Skutočné GPX používateľa nikdy necommituj.
 - „Bergfex nepoužívaj“ platí pre zdroj údajov stredísk; import vlastných súborov z neho si používateľ vyžiadal.
 - Android: MapLibre vo variante `android-sdk-opengl`, základný vyžaduje Vulkan. Mapa je svetlá aj v tmavom režime zámerne.

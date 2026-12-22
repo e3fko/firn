@@ -15,10 +15,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +60,7 @@ import org.maplibre.android.style.expressions.Expression.eq
 import org.maplibre.android.style.expressions.Expression.get
 import org.maplibre.android.style.expressions.Expression.literal
 import org.maplibre.android.style.expressions.Expression.match
+import org.maplibre.android.style.expressions.Expression.neq
 import org.maplibre.android.style.expressions.Expression.stop
 import org.maplibre.android.style.expressions.Expression.toColor
 import org.maplibre.android.style.layers.CircleLayer
@@ -62,8 +68,11 @@ import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory.*
+import org.maplibre.android.style.layers.RasterLayer
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.android.style.sources.RasterSource
+import org.maplibre.android.style.sources.TileSet
 import sk.firn.app.data.SOURCES
 import sk.firn.app.track.GpsPoint
 import sk.firn.app.track.Level
@@ -81,6 +90,13 @@ val LEVEL_COLORS = mapOf(Level.EASY to EASY, Level.MEDIUM to MEDIUM, Level.HARD 
 private const val UNKNOWN = "#6b7f87"
 private const val LIFT = "#53676f"
 private const val INK = "#12262e"
+
+// Ortofotomozaika SR. Dlaždice má úrad iba v S-JTSK, preto WMS, ktoré obrázok prevedie do Web Mercatora.
+private const val AERIAL = "https://zbgisws.skgeodesy.sk/zbgis_ortofoto_wms/service.svc/get?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0" +
+    "&LAYERS=1&STYLES=&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=512&HEIGHT=512&FORMAT=image/jpeg"
+
+/** Voľba platí pre všetky mapy, kým aplikácia beží. */
+private var aerial by mutableStateOf(false)
 
 class Bounds(val south: Double, val west: Double, val north: Double, val east: Double)
 
@@ -126,6 +142,7 @@ class MapState internal constructor(context: Context) {
     private var style: Style? = null
     private var track = EMPTY
     private var edge = INK
+    private var showAerial = false
     private var position: GpsPoint? = null
     private var bounds: Bounds? = null
     var onGesture: () -> Unit = {}
@@ -142,6 +159,7 @@ class MapState internal constructor(context: Context) {
             ready.addOnCameraMoveStartedListener { if (it == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) onGesture() }
             bounds?.let(::show)
             ready.setStyle(Style.Builder().fromJson(context.asset("map-light.json"))) { loaded ->
+                aerialLayer(loaded)
                 pistes(loaded)
                 loaded.addSource(GeoJsonSource("track", track))
                 loaded.addSource(GeoJsonSource("position", pointJson()))
@@ -152,9 +170,26 @@ class MapState internal constructor(context: Context) {
                     circleRadius(7f), circleColor("#1f8fff"), circleStrokeColor("#ffffff"), circleStrokeWidth(3f),
                 ))
                 style = loaded
+                aerial(showAerial)
                 loaded.getSourceAs<GeoJsonSource>("track")?.setGeoJson(track)
             }
         }
+    }
+
+    /** Pod názvami miest, nad zvyškom podkladu. Skrytá vrstva nič nesťahuje. */
+    private fun aerialLayer(style: Style) {
+        val tiles = TileSet("2.2.0", AERIAL).apply { setBounds(16.8f, 47.7f, 22.6f, 49.65f); minZoom = 7f; maxZoom = 18f }
+        style.addSource(RasterSource("aerial", tiles, 512))
+        val layer = RasterLayer("aerial", "aerial").withProperties(visibility(Property.NONE))
+        val label = style.layers.firstOrNull { it is SymbolLayer }
+        if (label == null) style.addLayer(layer) else style.addLayerBelow(layer, label.id)
+    }
+
+    fun aerial(show: Boolean) {
+        showAerial = show
+        val value = visibility(if (show) Property.VISIBLE else Property.NONE)
+        style?.getLayer("aerial")?.setProperties(value)
+        for (id in MAP_IDS) style?.getLayer("$id-edge")?.setProperties(value)
     }
 
     private fun pistes(style: Style) {
@@ -167,6 +202,9 @@ class MapState internal constructor(context: Context) {
         for (id in MAP_IDS) {
             style.addSource(GeoJsonSource(id, URI("asset://$id.geojson")))
             style.addLayer(FillLayer("$id-area", id).withFilter(eq(get("kind"), "area")).withProperties(fillColor(color), fillOpacity(0.25f)))
+            // Na tmavom lese by čierna trať a lanovka zanikli.
+            style.addLayer(LineLayer("$id-edge", id).withFilter(neq(get("kind"), "area"))
+                .withProperties(lineColor("#ffffff"), lineWidth(5f), lineOpacity(0.75f), visibility(Property.NONE)))
             style.addLayer(LineLayer("$id-slope", id).withFilter(eq(get("kind"), "slope")).withProperties(lineColor(color), lineWidth(2.5f)))
             style.addLayer(LineLayer("$id-lift", id).withFilter(eq(get("kind"), "lift"))
                 .withProperties(lineColor(LIFT), lineWidth(2f), lineDasharray(arrayOf(3f, 1.5f))))
@@ -240,12 +278,17 @@ fun rememberMap(): MapState {
 
 @Composable
 fun MapBox(state: MapState, description: String) {
+    LaunchedEffect(state, aerial) { state.aerial(aerial) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(!aerial, { aerial = false }, { Text("Mapa") })
+        FilterChip(aerial, { aerial = true }, { Text("Satelit") })
+    }
     val screen = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     AndroidView(
         { (state.frame.parent as? android.view.ViewGroup)?.removeView(state.frame); state.frame },
         Modifier.fillMaxWidth().height((screen * 0.5f).coerceIn(220.dp, 480.dp)).clip(RoundedCornerShape(12.dp)).semantics { contentDescription = description },
     )
-    Muted("Mapa: © OpenStreetMap, OpenMapTiles, OpenFreeMap")
+    Muted((if (aerial) "Letecká snímka: © GKÚ Bratislava, NLC, CC BY 4.0. " else "") + "Mapa: © OpenStreetMap, OpenMapTiles, OpenFreeMap")
 }
 
 @Composable

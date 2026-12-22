@@ -43,6 +43,7 @@ import sk.firn.app.data.Ride
 import sk.firn.app.firn
 import sk.firn.app.record.RecordingService
 import sk.firn.app.record.Signal
+import sk.firn.app.track.Day
 import sk.firn.app.track.GpsPoint
 import sk.firn.app.track.IMPORT_GAP_MS
 import sk.firn.app.track.Kind
@@ -50,7 +51,6 @@ import sk.firn.app.track.LinePoint
 import sk.firn.app.track.Segment
 import sk.firn.app.track.Summary
 import sk.firn.app.track.TrackAnalyzer
-import sk.firn.app.track.acceptedPoints
 import sk.firn.app.track.colorByLevel
 import sk.firn.app.track.colorBySpeed
 import sk.firn.app.track.toCsv
@@ -76,7 +76,7 @@ fun RecordScreen(simulate: Boolean) {
             item {
                 Panel {
                     Text("Trasa, čas, rýchlosť a zjazdené prevýšenie. Záznam beží aj pri vypnutom displeji, kým ho nezastavíš.")
-                    Muted("Jazdy zostávajú iba v tomto zariadení. Podklad mapy sa sťahuje z OpenFreeMap, ten preto vidí, ktorú oblasť si prezeráš.")
+                    Muted("Jazdy zostávajú iba v tomto zariadení. Podklad mapy sa sťahuje z OpenFreeMap a letecké snímky zo ZBGIS, tie preto vidia, ktorú oblasť si prezeráš.")
                     if (denied) Muted("Bez presnej polohy sa jazda nedá zaznamenať. Povoľ ju v nastaveniach aplikácie.", LocalStatus.current.closed)
                 }
             }
@@ -112,7 +112,7 @@ fun RecordScreen(simulate: Boolean) {
                     colors = ButtonDefaults.buttonColors(MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.background),
                 ) { Text("Stop") }
             }
-            item { Panel { TrackPanel(now.track, now.summary.segments, live = true) } }
+            item { Panel { TrackPanel(listOf(now.track), now.summary.segments, live = true) } }
         }
     }
 }
@@ -157,7 +157,7 @@ private fun Notes(ride: Ride) {
 
 private val Ride.gapMs get() = if (imported == null) TrackAnalyzer.GAP_MS else IMPORT_GAP_MS
 
-private class RideData(val ride: Ride, val points: List<GpsPoint>, val accepted: List<GpsPoint>, val summary: Summary)
+private class RideData(val ride: Ride, val points: List<GpsPoint>, val day: Day)
 
 @Composable
 fun RideScreen(id: Long, close: () -> Unit) {
@@ -170,8 +170,7 @@ fun RideScreen(id: Long, close: () -> Unit) {
             val ride = dao.ride(id) ?: return@withContext null
             val points = dao.points(id).map { it.toPoint() }
             val gap = ride.gapMs
-            val accepted = acceptedPoints(points, gap)
-            RideData(ride, points, accepted, context.firn.pistes.correct(TrackAnalyzer.analyze(points, gap), accepted))
+            RideData(ride, points, context.firn.pistes.day(points, gap))
         }
     }
 
@@ -195,12 +194,13 @@ fun RideScreen(id: Long, close: () -> Unit) {
 
     Page {
         val d = data ?: return@Page
-        val s = d.summary
+        val s = d.day.summary
         item { Title(dateTime(d.ride.startedAt)); Notes(d.ride) }
         item { Panel { Stats(s, (d.ride.endedAt ?: d.ride.startedAt) - d.ride.startedAt) } }
-        if (s.accepted > 1) item { Panel { TrackPanel(d.accepted, s.segments, live = false, d.ride.gapMs) } }
+        if (s.accepted > 1) item { Panel { TrackPanel(d.day.parts, s.segments, live = false, d.ride.gapMs) } }
         item {
             Muted("Bodov GPS: ${s.accepted}, zahodených ako šum: ${s.rejected}")
+            if (d.day.transferM > 0) Muted("Presun po ceste (${km(d.day.transferM)}) je vynechaný z mapy aj zo súčtov. V exporte zostáva.")
             if (s.gaps > 0) Muted("Bez signálu: ${s.gaps}×, spolu ${duration(s.gapMs)}. Tento čas sa do vzdialenosti nepočíta.", LocalStatus.current.warning)
         }
         if (s.segments.isNotEmpty()) item { Subtitle("Úseky") }
@@ -233,18 +233,19 @@ fun RideScreen(id: Long, close: () -> Unit) {
 
 /** Mapa trasy s prepínačom farieb a graf rýchlosti. Pri zázname sleduje polohu, pri uloženej jazde ukáže celú trasu. */
 @Composable
-private fun TrackPanel(accepted: List<GpsPoint>, segments: List<Segment>, live: Boolean, gapMs: Long = TrackAnalyzer.GAP_MS) {
+private fun TrackPanel(parts: List<List<GpsPoint>>, segments: List<Segment>, live: Boolean, gapMs: Long = TrackAnalyzer.GAP_MS) {
     var bySpeed by rememberSaveable { mutableStateOf(false) }
     var follow by rememberSaveable { mutableStateOf(true) }
     val map = rememberMap()
+    val accepted = remember(parts) { parts.flatten() }
     val app = LocalContext.current.firn
-    val line by produceState(emptyList<LinePoint>(), accepted) { value = withContext(Dispatchers.Default) { trackLine(accepted, gapMs) } }
+    val line by produceState(emptyList<LinePoint>(), accepted) { value = withContext(Dispatchers.Default) { parts.flatMap { trackLine(it, gapMs) } } }
     LaunchedEffect(map) { map.onGesture = { follow = false } }
     LaunchedEffect(map, line, bySpeed) {
         map.track(withContext(Dispatchers.Default) {
             trackGeoJson(line, if (bySpeed) colorBySpeed(line) else {
-                val parts = if (live) app.pistes.withLiftsDown(segments, accepted) else segments
-                colorByLevel(levels(line, parts, app.pistes), LEVEL_COLORS, LIFT_COLOR)
+                val checked = if (live) app.pistes.withLiftsDown(segments, accepted) else segments
+                colorByLevel(levels(line, checked, app.pistes), LEVEL_COLORS, LIFT_COLOR)
             })
         }, light = !bySpeed)
     }

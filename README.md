@@ -115,6 +115,8 @@ pravidlami ako backend (najviac raz za 30 minút, robots.txt, „neznáme“ s d
 - Mapa zjazdoviek a lanoviek každého strediska.
 - Záznam jazdy s trasou na mape naživo a s grafom rýchlosti.
 - Trasa má farbu zjazdovky, po ktorej si išiel: modrá, červená, čierna. Lanovka je sivá, jazda mimo známej trate fialová.
+- Prepínač Mapa / Satelit: letecké snímky Slovenska priamo pod zjazdovkami a trasou.
+- Presun autobusom alebo autom po ceste sa z trasy aj súčtov vynechá (zatiaľ iba v Jasnej).
 - Prepínač zafarbí trasu podľa rýchlosti: zelená je najpomalšia, červená najrýchlejšia časť jazdy.
 - Celková vzdialenosť a zvlášť vzdialenosť z kopca, prevýšenie, najvyššia rýchlosť, jazdy a lanovky.
 - História, export do GPX a CSV, nahratie starších jázd z Bergfexu a Samsung Health. **Jazdy zostávajú iba v telefóne.**
@@ -143,7 +145,7 @@ cd android
 
 Po inštalácii môžeš kábel odpojiť. Skúška bez hôr, iba debug: `adb shell am start -n sk.firn.app/.MainActivity --ez simulate true`
 
-Podklad mapy sa sťahuje z OpenFreeMap, ten preto vidí, ktorú oblasť si prezeráš. Trasa sa neposiela.
+Podklad mapy sa sťahuje z OpenFreeMap a letecké snímky zo ZBGIS. Vidia preto, ktorú oblasť si prezeráš. Trasa sa neposiela.
 
 ## Zdroje dát
 
@@ -155,6 +157,8 @@ Podklad mapy sa sťahuje z OpenFreeMap, ten preto vidí, ktorú oblasť si preze
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), nekomerčné použitie.
 - Mapový podklad v Androide: [OpenFreeMap](https://openfreemap.org/), © [OpenMapTiles](https://openmaptiles.org/), štýl Liberty
   odvodený z [OSM Liberty](https://github.com/maputnik/osm-liberty), kreslí [MapLibre](https://maplibre.org/).
+- Letecké snímky: [Ortofotomozaika SR](https://www.skgeodesy.sk/geoportal-en/zbgis/orthophotomosaic), © GKÚ Bratislava, NLC,
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Súradnice staníc, zjazdovky a lanovky v `web/maps`: © prispievatelia [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL.
 - Výšky: tabuľka lanoviek Jasnej; ostatné Open-Meteo Elevation API (Copernicus DEM GLO-90).
 
@@ -168,6 +172,7 @@ Podklad mapy sa sťahuje z OpenFreeMap, ten preto vidí, ktorú oblasť si preze
 - Import potrebuje body s časom. Pri redšom zázname (bod za 20 s) vychádza prevýšenie s odchýlkou do 8 %.
   Skutočný súbor bol vyskúšaný iba zo Samsung Health; Bergfex, TCX a hromadný export len na umelých súboroch.
 - Farba trasy je odhad podľa polohy a mapy OpenStreetMap. Trať, ktorá v mape chýba (v Jasnej napríklad Obzor), bude fialová.
+- Letecké snímky sú letné, bez snehu, a za hranicami Slovenska chýbajú.
 - Zjazdovky na mapách sú z OpenStreetMap. Môžu sa líšiť od skutočnosti a neukazujú, ktorá trať je otvorená.
 - Parsery sú dvakrát: v Pythone pre web a MCP, v Kotline pre telefón. Obe verzie testujú tie isté ukážky stránok.
 - Bodovanie je osobný odhad, nie objektívne hodnotenie.

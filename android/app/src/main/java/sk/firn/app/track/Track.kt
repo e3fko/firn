@@ -95,7 +95,9 @@ class TrackAnalyzer(private val gapMs: Long = GAP_MS) {
         if (previous != null) {
             val dt = p.timeMs - previous.timeMs
             if (dt > gapMs) {
-                breakTrack(dt)
+                gaps++
+                lostMs += dt
+                breakTrack()
             } else if (distanceM(previous, p) / (dt / 1000.0) > MAX_SPEED) {
                 return reject()
             }
@@ -123,10 +125,14 @@ class TrackAnalyzer(private val gapMs: Long = GAP_MS) {
         return false
     }
 
-    private fun breakTrack(dt: Long) {
+    /** Ďalší bod nenadväzuje, lebo časť trasy sme vynechali zámerne. Nie je to výpadok signálu. */
+    fun cut() {
+        breakTrack()
+        last = null
+    }
+
+    private fun breakTrack() {
         openSegment()?.let(done::add)
-        gaps++
-        lostMs += dt
         positions.reset()
         anchor = null
         altitude = null

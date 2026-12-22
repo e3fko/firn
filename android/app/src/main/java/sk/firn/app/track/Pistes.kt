@@ -16,7 +16,10 @@ import kotlinx.serialization.json.jsonPrimitive
 /** Farba zjazdovky; [OFF] = v okolí žiadna známa zjazdovka nie je. */
 enum class Level { EASY, MEDIUM, HARD, OFF }
 
-/** Zjazdovky a lanovky z máp (OSM). Nájde, po akej náročnosti išla jazda. */
+/** Deň bez presunov po ceste. [parts] sú použité body rozdelené tam, kde bol presun vynechaný. */
+class Day(val parts: List<List<GpsPoint>>, val summary: Summary, val transferM: Double)
+
+/** Zjazdovky, lanovky a cesty z máp (OSM). Nájde, po akej náročnosti išla jazda. */
 class Pistes(maps: List<String>) {
     private class Edge(val level: Level, val ax: Double, val ay: Double, val bx: Double, val by: Double) {
         fun distance(px: Double, py: Double): Double {
@@ -42,6 +45,7 @@ class Pistes(maps: List<String>) {
     }
 
     private val grid = HashMap<Pair<Int, Int>, MutableList<Edge>>()
+    private val roads = HashMap<Pair<Int, Int>, MutableList<Edge>>()
     private val areas = mutableListOf<Area>()
     private val lifts = mutableListOf<List<Edge>>()
 
@@ -50,15 +54,16 @@ class Pistes(maps: List<String>) {
             val properties = f.jsonObject.getValue("properties").jsonObject
             val coordinates = f.jsonObject.getValue("geometry").jsonObject.getValue("coordinates").jsonArray
             val kind = properties["kind"]?.jsonPrimitive?.contentOrNull
+            if (kind == "road") line(roads, Level.OFF, coordinates)
             if (kind == "lift") lifts += edges(Level.OFF, coordinates)
             val level = when (properties["difficulty"]?.jsonPrimitive?.contentOrNull) {
                 "novice", "easy" -> Level.EASY
                 "intermediate" -> Level.MEDIUM
                 "advanced", "expert" -> Level.HARD
-                else -> continue // lanovky a voľný terén
+                else -> continue // lanovky, cesty a voľný terén
             }
             when (kind) {
-                "slope" -> line(level, coordinates)
+                "slope" -> line(grid, level, coordinates)
                 "area" -> coordinates[0].jsonArray.let { ring ->
                     areas += Area(level, DoubleArray(ring.size) { x(ring[it].jsonArray) }, DoubleArray(ring.size) { y(ring[it].jsonArray) })
                 }
@@ -72,7 +77,7 @@ class Pistes(maps: List<String>) {
 
     private fun edges(level: Level, points: JsonArray) = points.map { it.jsonArray }.zipWithNext { a, b -> Edge(level, x(a), y(a), x(b), y(b)) }
 
-    private fun line(level: Level, points: JsonArray) {
+    private fun line(grid: HashMap<Pair<Int, Int>, MutableList<Edge>>, level: Level, points: JsonArray) {
         for (e in edges(level, points)) {
             for (cx in cell(min(e.ax, e.bx) - FAR_M)..cell(maxOf(e.ax, e.bx) + FAR_M)) {
                 for (cy in cell(min(e.ay, e.by) - FAR_M)..cell(maxOf(e.ay, e.by) + FAR_M)) grid.getOrPut(cx to cy) { mutableListOf() } += e
@@ -146,6 +151,46 @@ class Pistes(maps: List<String>) {
         if (s.kind == Kind.RUN && isLift(points.filter { it.timeMs in s.startMs..s.endMs })) s.copy(kind = Kind.LIFT) else s
     }
 
+    /** Po ceste a zároveň ďalej od každej zjazdovky aj lanovky. */
+    private fun onRoad(p: GpsPoint): Boolean {
+        val px = p.lon * METERS_LON
+        val py = p.lat * METERS_LAT
+        return roads[cell(px) to cell(py)].orEmpty().any { it.distance(px, py) <= ROAD_M } &&
+            distances(p).all { it > PISTE_CLEAR_M } && lifts.none { lift -> lift.any { it.distance(px, py) <= UNDER_LIFT_M } }
+    }
+
+    /** Presuny autobusom, autom či pešo po ceste. Krátke križovanie cesty ani státie na parkovisku sa neráta. */
+    private fun transfers(points: List<GpsPoint>): List<IntRange> {
+        val found = mutableListOf<IntRange>()
+        for (i in points.indices) if (onRoad(points[i])) {
+            val open = found.lastOrNull()
+            if (open != null && points[i].timeMs - points[open.last].timeMs <= ROAD_PAUSE_MS) found[found.size - 1] = open.first..i
+            else found += i..i
+        }
+        return found.filter { r -> r.any { distanceM(points[r.first], points[it]) >= ROAD_LENGTH_M } }
+    }
+
+    /** Celý deň: súčty, úseky a trasa bez presunov po ceste. Uložené body sa nemenia. */
+    fun day(points: List<GpsPoint>, gapMs: Long): Day {
+        val filter = TrackAnalyzer(gapMs)
+        val accepted = points.filter(filter::add)
+        val transfers = transfers(accepted)
+        if (transfers.isEmpty()) return Day(listOf(accepted), correct(filter.summary(), accepted), 0.0)
+        val parts = mutableListOf<List<GpsPoint>>()
+        var from = 0
+        for (t in transfers) { parts += accepted.subList(from, t.first); from = t.last + 1 }
+        parts += accepted.subList(from, accepted.size)
+        val analyzer = TrackAnalyzer(gapMs)
+        for (part in parts) { part.forEach(analyzer::add); analyzer.cut() }
+        val whole = filter.summary()
+        val summary = analyzer.summary()
+        return Day(
+            parts.filter { it.isNotEmpty() },
+            correct(summary.copy(startMs = whole.startMs, endMs = whole.endMs, rejected = whole.rejected, accepted = whole.accepted), accepted),
+            whole.distanceM - summary.distanceM,
+        )
+    }
+
     fun correct(summary: Summary, points: List<GpsPoint>): Summary {
         val segments = withLiftsDown(summary.segments, points)
         val runs = segments.filter { it.kind == Kind.RUN }
@@ -163,6 +208,10 @@ class Pistes(maps: List<String>) {
         const val CHANGE = 20.0
         const val UNDER_LIFT_M = 15.0
         const val STEADY = 1.5
+        const val ROAD_M = 15.0
+        const val PISTE_CLEAR_M = 25.0
+        const val ROAD_PAUSE_MS = 30_000L
+        const val ROAD_LENGTH_M = 300.0
     }
 }
 

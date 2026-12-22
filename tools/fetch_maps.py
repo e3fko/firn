@@ -8,6 +8,7 @@ Dáta © prispievatelia OpenStreetMap, licencia ODbL.
 import json
 import sys
 import time
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -22,12 +23,15 @@ BOXES = {  # juh, západ, sever, východ
 }
 LIFTS = "cable_car|gondola|mixed_lift|chair_lift|drag_lift|t-bar|j-bar|platter|rope_tow|magic_carpet"
 
+ROADS = "primary|secondary|tertiary|unclassified|residential|service"
+
 
 def query(box):
     b = ",".join(map(str, box))
     return (
         f'[out:json][timeout:50];(way["piste:type"="downhill"]({b});relation["piste:type"="downhill"]({b});'
-        f'way["aerialway"~"^({LIFTS})$"]({b}););out geom;'
+        f'way["aerialway"~"^({LIFTS})$"]({b});'
+        f'way["highway"~"^({ROADS})$"]({b}););out geom;'
     )
 
 
@@ -46,7 +50,13 @@ def download(client, box):
         if answer.status_code == 200 and "json" in answer.headers.get(
             "content-type", ""
         ):
-            return answer.json()["elements"]
+            data = answer.json()
+            # Niektoré servery majú kópiu starú mesiace a nová zjazdovka by v nej chýbala.
+            base = datetime.fromisoformat(data["osm3s"]["timestamp_osm_base"])
+            if datetime.now(UTC) - base < timedelta(days=3):
+                return data["elements"]
+            print(" ", server, "má staré údaje:", base.date())
+            continue
         print(
             " ", server, answer.status_code, " ".join(answer.text[:900].split())[-160:]
         )
@@ -55,6 +65,9 @@ def download(client, box):
 
 def feature(tags, geometry, closed):
     line = [[round(p["lon"], 5), round(p["lat"], 5)] for p in geometry if p]
+    if "highway" in tags and "piste:type" not in tags and "aerialway" not in tags:
+        shape = {"type": "LineString", "coordinates": line}
+        return {"type": "Feature", "properties": {"kind": "road"}, "geometry": shape}
     lift = "aerialway" in tags
     area = (
         not lift
@@ -101,6 +114,19 @@ def convert(elements):
     return out
 
 
+def save(name, features):
+    data = {
+        "type": "FeatureCollection",
+        "attribution": "© OpenStreetMap contributors, ODbL",
+        "features": features,
+    }
+    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    (OUT / f"{name}.geojson").write_text(text + "\n", encoding="utf-8", newline="\n")
+    kinds = [f["properties"]["kind"] for f in features]
+    counts = {k: kinds.count(k) for k in sorted(set(kinds))}
+    print(name, counts, len(text) // 1024, "kB")
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     with httpx.Client(
@@ -110,22 +136,10 @@ def main():
             features = convert(download(client, BOXES[name]))
             if not features:
                 raise SystemExit(f"{name}: žiadne dáta, súbor nemením")
-            data = {
-                "type": "FeatureCollection",
-                "attribution": "© OpenStreetMap contributors, ODbL",
-                "features": features,
-            }
-            text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-            (OUT / f"{name}.geojson").write_text(
-                text + "\n", encoding="utf-8", newline="\n"
-            )
-            kinds = [f["properties"]["kind"] for f in features]
-            print(
-                name,
-                {k: kinds.count(k) for k in sorted(set(kinds))},
-                len(text) // 1024,
-                "kB",
-            )
+            # Cesty potrebuje iba Android na rozpoznanie autobusu, web ich nesťahuje.
+            roads = [f for f in features if f["properties"]["kind"] == "road"]
+            save(name, [f for f in features if f["properties"]["kind"] != "road"])
+            save(f"{name}-roads", roads)
             time.sleep(2)
 
 

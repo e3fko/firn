@@ -54,7 +54,8 @@ Overené v zostavených APK a na tablete s Androidom 16:
   Na tablete import nežiadal žiadne nové povolenie, prístup je iba k vybranému súboru alebo priečinku.
 
 Podľa kódu, bez samostatnej skúšky: import má limit 200 MB a 500 000 bodov na súbor. Trasa sa nikam neposiela a záloha je vypnutá. Sieť sa používa na weby stredísk,
-Open-Meteo a podklad mapy z OpenFreeMap. **OpenFreeMap vidí IP adresu a oblasť, ktorú si na mape prezeráš.**
+Open-Meteo a podklad mapy z OpenFreeMap. Po prepnutí na Satelit sa sťahujú aj snímky zo ZBGIS
+(Geodetický a kartografický ústav). **OpenFreeMap a ZBGIS vidia IP adresu a oblasť, ktorú si na mape prezeráš.**
 Exportovaný súbor GPX alebo CSV obsahuje presnú polohu, preto si rozmysli, komu ho dáš.
 
 ## Čo overené nie je

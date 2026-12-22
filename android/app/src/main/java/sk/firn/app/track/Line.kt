@@ -23,11 +23,6 @@ fun trackLine(accepted: List<GpsPoint>, gapMs: Long = TrackAnalyzer.GAP_MS): Lis
     }
 }
 
-fun acceptedPoints(points: List<GpsPoint>, gapMs: Long = TrackAnalyzer.GAP_MS): List<GpsPoint> {
-    val filter = TrackAnalyzer(gapMs)
-    return points.filter(filter::add)
-}
-
 private const val STEPS = 16
 private val STOPS = listOf(Triple(0x2E, 0xA0, 0x4F), Triple(0xF2, 0xC2, 0x30), Triple(0xD7, 0x26, 0x3D))
 
