@@ -9,6 +9,7 @@ Osobná lyžiarska aplikácia pre slovenské strediská. Komunikácia, UI aj dok
 - [x] Android bez servera, mapy stredísk, záznam s mapou a grafom rýchlosti
 - [x] Import GPX (overené na skutočných súboroch zo Samsung Health a Bergfexu), TCX, Samsung JSON/ZIP (iba umelé súbory)
 - [x] Farba trasy podľa zjazdovky, letecká mapa, vynechanie presunov po ceste. Posledná verzia: 0.5.2 (22. 12. 2026)
+- [x] AI agent v príkazovom riadku nad MCP serverom (Gemini, voliteľne Ollama), vyhodnotenie na 15 otázkach
 
 Neoverené: živý záznam na svahu, hromadný export Samsung Health, zdieľanie súboru do Firnu z inej aplikácie,
 satelit počas živého záznamu, vynechanie presunu mimo Jasnej.
@@ -21,6 +22,8 @@ prenos jázd medzi zariadeniami a záloha nie sú, ide to iba cez GPX.
 - `clean.py` čistí cudzí text, `fetcher.py` sťahuje (allowlist, robots, limity), `store.py` je SQLite,
   `service.py` spája všetko a určuje zastaranosť, `scoring.py` boduje, `api.py` je FastAPI.
 - `mcp/firn_mcp/server.py` používa priamo `firn.service.Service` a tú istú databázu, nie HTTP API.
+- `agent/firn_agent/`: `llm.py` = Gemini a Ollama, `loop.py` = pokyny a slučka nástrojov, `compact.py` = skrátenie výstupov.
+  Volá iba nástroje MCP označené ako čítacie. `agent/evals/` = otázky nad vymyslenými strediskami a uložené odpovede.
 - `web/`: PWA bez build kroku (ES moduly), servíruje ju backend. `logic.js` = čisté funkcie, `app.js` = DOM,
   `sw.js` = offline. Texty zo stredísk iba cez textové uzly (`h()`), nikdy `innerHTML`.
 - `android/app/src/main/java/sk/firn/app/`: `track/` = čistý výpočet a export, `record/` = služba GPS, `data/` = Room
@@ -33,9 +36,11 @@ prenos jázd medzi zariadeniami a záloha nie sú, ide to iba cez GPX.
 ## Príkazy (Windows, z koreňa repozitára)
 - Spustenie: `powershell -ExecutionPolicy Bypass -File start.ps1` alebo `docker compose up --build`
 - Testy: `cd backend; ..\.venv\Scripts\python -m pytest -q`, rovnako v `mcp` (dajú sa pustiť súbežne)
+- Agent: `.venv\Scripts\firn-agent "otázka"` (`--local` = Ollama), kľúč `GEMINI_API_KEY` je v `.env` (nikdy ho nevypisuj)
+- Vyhodnotenie agenta: `cd agent; ..\.venv\Scripts\python -m evals.run [--local] [--case ID]`; volá skutočný model, v CI nebeží
 - Testy webu: `pip install playwright`, `FIRN_BROWSER` = cesta k Brave/Chrome, `pytest tests/test_web.py`
 - Android: `cd android; .\gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug`
-- Lint: `.venv\Scripts\ruff check backend mcp` a `ruff format backend mcp`
+- Lint: `.venv\Scripts\ruff check backend mcp agent` a `ruff format backend mcp agent`
 
 ## Postup pri zmene Androidu
 1. Zvýš `versionCode` aj `versionName` v `android/app/build.gradle.kts`.
@@ -77,4 +82,5 @@ prenos jázd medzi zariadeniami a záloha nie sú, ide to iba cez GPX.
 - Android: MapLibre vo variante `android-sdk-opengl`, základný vyžaduje Vulkan. Mapa je svetlá aj v tmavom režime zámerne.
 - Android: pri nulovej rýchlosti sa poloha ani výška nepočíta (ležiaci tablet inak „zjazdil“ 53 m po zapnutí GPS).
 - Screenshoty z tabletu pred commitom vždy pozri: stavový riadok a vyskakovacie správy sú súkromné.
+- Agent: pri zmene kontrol vo `evals/cases.py` prečítaj aj odpovede; prvá verzia uznala lokálnemu modelu aj nepravdy.
 - MCP SDK 2.x: `MCPServer` (nie `FastMCP`), chyby pre model cez `ToolError`.
