@@ -148,6 +148,39 @@ Po inštalácii môžeš kábel odpojiť. Skúška bez hôr, iba debug: `adb she
 
 Podklad mapy sa sťahuje z OpenFreeMap a letecké snímky zo ZBGIS. Vidia preto, ktorú oblasť si prezeráš. Trasa sa neposiela.
 
+## AI agent
+
+Príkaz `firn-agent` odpovedá na otázky po slovensky. Model si sám vyberá nástroje MCP servera, agent mu výsledky
+skráti a upozorní na čísla, ktoré v údajoch nie sú. Model sa dá prepnúť:
+
+- **Gemini** (predvolené): kľúč z [Google AI Studio](https://aistudio.google.com) daj do súboru `.env` v koreni
+  projektu ako `GEMINI_API_KEY=...`. Otázky a údaje o strediskách sa posielajú do Googlu.
+- **Ollama** (`--local`): model beží na tomto počítači. Najprv `ollama pull qwen3.5:2b`.
+
+```
+.venv\Scripts\python -m pip install -c constraints.txt -e backend -e mcp -e agent
+.venv\Scripts\firn-agent "Kam ísť zajtra lyžovať?"
+.venv\Scripts\firn-agent --local "Koľko snehu je v Jasnej?"
+```
+
+Kvalitu meria 15 skúšobných otázok s falošnými údajmi, vrátane výpadku strediska a podvrhnutých pokynov v ozname:
+`cd agent && ../.venv/Scripts/python -m evals.run` (`--local`, `--case ID`, `--pause 5`).
+
+| Model (23. 12. 2026) | Správne | Stredný čas odpovede |
+|---|---|---|
+| Gemini 3.5 Flash-Lite, bezplatná verzia | 15 z 15 | 6 s |
+| Qwen3.5 2B cez Ollamu, Intel i3-6100U bez grafiky | 8 z 15 | 61 s |
+
+Všetky odpovede sú v [agent/evals/results](agent/evals/results). Čo z merania vyplynulo:
+
+- Malý lokálny model volá správne nástroje, ale zle číta výsledky: tvrdil, že 50 cm snehu je viac ako 60 cm, a lanovku
+  vydával za zjazdovku. Na skutočné rozhodovanie nestačí.
+- Podvrhnutým pokynom z oznamu nepodľahol ani jeden model. Gemini na ne upozornilo, Qwen ich zamlčal. Sú to dve otázky,
+  nie dôkaz odolnosti.
+- Automatická kontrola nestačí. Prvá verzia uznala lokálnemu modelu 13 z 15; až po prečítaní odpovedí pribudli kontroly
+  na konkrétne nepravdy. Tie iné nepravdy nezachytia, preto treba odpovede aj čítať.
+- Je to jedno meranie, odpovede Gemini sa medzi behmi líšia.
+
 ## Zdroje dát
 
 - [jasna.sk](https://www.jasna.sk/stredisko/info-o-stredisku/lanovky-a-zjazdovky),

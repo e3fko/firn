@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         python: ["3.12", "3.13"]
-        package: [backend, mcp]
+        package: [backend, mcp, agent]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -21,7 +21,7 @@ jobs:
           python-version: ${{ matrix.python }}
           cache: pip
           cache-dependency-path: constraints.txt
-      - run: pip install -c constraints.txt -e backend -e mcp pytest ruff==0.17.8
+      - run: pip install -c constraints.txt -e backend -e mcp -e agent pytest ruff==0.17.8
       - run: ruff check ${{ matrix.package }} && ruff format --check ${{ matrix.package }}
       - run: python -m pytest -q
         working-directory: ${{ matrix.package }}
